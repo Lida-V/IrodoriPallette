@@ -41,7 +41,12 @@
   .fchip{border-radius:999px;font-size:11.5px;padding:3px 9px}
   .fchip.on{background:var(--accent2);border-color:var(--accent2);color:#0d1b24;font-weight:700}
   .fchip.grp{border-style:dashed}
-  #libList{overflow-y:auto;flex:1;padding:8px}
+  #libList{overflow-y:auto;flex:1;padding:8px;min-height:160px}
+  #lib{overflow-y:auto}
+  #lib > details{flex:none}
+  #dropZone{border:1px dashed var(--line);border-radius:10px;padding:14px 8px;margin-top:8px;
+            text-align:center;font-size:12.5px;cursor:pointer;color:var(--sub)}
+  #dropZone:hover,#dropZone.over{border-color:var(--accent);color:var(--text)}
   .vcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;
          padding:8px 10px;margin-bottom:7px;display:flex;align-items:center;gap:6px}
   .vcard .nm{flex:1;min-width:0}
@@ -148,6 +153,25 @@
     <div class="head"><b>🎙️ 声素材</b>
       <button class="small" id="rescanBtn" title="フォルダを再スキャン" style="margin-left:auto">↻ 再スキャン</button>
     </div>
+    <details id="uploadBox" style="margin:0 12px 8px">
+      <summary style="cursor:pointer;font-size:12.5px">📂 自分の音声を追加</summary>
+      <div id="dropZone" tabindex="0">ここに音声ファイルをドロップ<br><small>またはクリックして選ぶ（複数可）</small></div>
+      <input type="file" id="uploadFiles" accept=".wav,.flac,.mp3,.ogg,.m4a,.aiff,.aif" multiple hidden>
+      <div class="hint" id="uploadList"></div>
+      <input type="text" id="uploadName" placeholder="声の名前" style="width:100%">
+      <div class="row" style="gap:6px;margin-top:6px">
+        <select id="uploadPurpose" title="用途">
+          <option value="声質">声質（ふつうの声）</option>
+          <option>ささやき</option><option>元気</option><option>落ち着いた</option>
+          <option>怒り</option><option>悲しい</option><option>ナレーション</option>
+        </select>
+        <select id="uploadGender"><option value="">性別</option><option>女性</option><option>男性</option></select>
+        <select id="uploadType"><option value="">タイプ</option><option>少女</option><option>少年</option><option>青年</option>
+          <option>若い女性</option><option>大人の女性</option><option>大人の男性</option><option>子供</option><option>中性</option></select>
+        <button class="small primary" id="uploadBtn">追加</button>
+      </div>
+      <div class="hint" id="uploadStatus">ノイズやBGMのない、1人だけの音声が向いています。同じ名前で追加すると同じ人の素材が増えます。利用する権利のある音声を使ってください。</div>
+    </details>
     <details id="designBox" style="margin:0 12px 8px">
       <summary style="cursor:pointer;font-size:12.5px">✨ 音源なしで声を作る</summary>
       <button class="small primary" id="defaultVoicesBtn" style="width:100%;margin-top:8px">標準の声（8人）を作る</button>
@@ -468,7 +492,7 @@ function renderLibrary(){
     }
     box.appendChild(card);
   }
-  if(!state.voices.length) box.innerHTML = `<div class="empty">素材がまだありません。<br>上の「✨ 音源なしで声を作る」で作るか、<br>voices/ フォルダに wav を置いてください。</div>`;
+  if(!state.voices.length) box.innerHTML = `<div class="empty">素材がまだありません。<br>上の「📂 自分の音声を追加」か<br>「✨ 音源なしで声を作る」から始めてください。</div>`;
   else if(!voices.length) box.innerHTML = `<div class="empty">絞り込みに合う素材がありません。</div>`;
 }
 document.querySelectorAll("#purposeFilters .fchip").forEach(b=>{
@@ -1038,6 +1062,50 @@ $("designBtn").onclick = ()=> runDesign(async ()=>{
   });
   $("designStatus").textContent = `「${data.voice_name}」を作成しました`;
 });
+
+// ---------------- 自分の音声を追加 ----------------
+let pendingFiles = [];
+function setPendingFiles(list){
+  pendingFiles = [...list];
+  $("uploadList").textContent = pendingFiles.length
+    ? `選択中 ${pendingFiles.length}件: ${pendingFiles.map(f=>f.name).join("、")}` : "";
+  if(pendingFiles.length && !$("uploadName").value)
+    $("uploadName").value = pendingFiles[0].name.replace(/\.[^.]+$/, "");
+}
+$("dropZone").onclick = ()=> $("uploadFiles").click();
+$("dropZone").onkeydown = (e)=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); $("uploadFiles").click(); } };
+$("uploadFiles").onchange = ()=>{ setPendingFiles($("uploadFiles").files); $("uploadFiles").value = ""; };
+// 画面のどこに落としても、ブラウザがファイルを開かず追加欄に入るようにする
+const hasFiles = (e)=> [...(e.dataTransfer?.types || [])].includes("Files");
+window.addEventListener("dragover", (e)=>{ if(!hasFiles(e)) return; e.preventDefault(); $("uploadBox").open = true; $("dropZone").classList.add("over"); });
+window.addEventListener("dragleave", (e)=>{ if(!e.relatedTarget) $("dropZone").classList.remove("over"); });
+window.addEventListener("drop", (e)=>{
+  if(!hasFiles(e)) return;
+  e.preventDefault(); $("dropZone").classList.remove("over");
+  setPendingFiles(e.dataTransfer.files);
+});
+$("uploadBtn").onclick = async ()=>{
+  if(!state.ready){ toast("モデルのロードが終わるまでお待ちください"); return; }
+  if(!pendingFiles.length){ toast("音声ファイルを選んでください"); return; }
+  if(!$("uploadName").value.trim()){ toast("声の名前を入力してください"); return; }
+  const form = new FormData();
+  for(const f of pendingFiles) form.append("files", f);
+  form.append("name", $("uploadName").value);
+  form.append("purpose", $("uploadPurpose").value);
+  form.append("gender", $("uploadGender").value);
+  form.append("voice_type", $("uploadType").value);
+  $("uploadBtn").disabled = true;
+  $("uploadStatus").textContent = "追加中...";
+  try{
+    const res = await fetch("/api/upload_voice", {method:"POST", headers:{"X-Pallette":"1"}, body: form});
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || data.detail || "追加に失敗しました");
+    $("uploadStatus").textContent = `「${data.voice_name}」に${data.added}件（${data.seconds}秒）追加しました`;
+    setPendingFiles([]); $("uploadName").value = "";
+    await loadVoices(true);
+  }catch(e){ $("uploadStatus").textContent = ""; toast(String(e.message || e)); }
+  $("uploadBtn").disabled = false;
+};
 
 // ---------------- misc ----------------
 $("rescanBtn").onclick = ()=>loadVoices(true);

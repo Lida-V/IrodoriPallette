@@ -12,7 +12,7 @@ import json
 import time
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from engine import APP_ROOT, EngineError, MorphEngine, Recipe
 from library import VoiceLibrary
 from voice_design import default_voice_list, design_voice
+from voice_upload import MAX_FILE_BYTES, add_voice
 
 CONFIG_PATH = APP_ROOT / "config.json"
 DEFAULT_CONFIG = {
@@ -130,6 +131,31 @@ def api_design_voice(body: DesignBody):
     try:
         DESIGN_ROOT.mkdir(exist_ok=True)
         result = design_voice(engine, DESIGN_ROOT, **body.model_dump())
+        scan_voices(force=True)
+        return result
+    except (EngineError, ValueError) as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@app.post("/api/upload_voice")
+def api_upload_voice(
+    files: list[UploadFile] = File(...),
+    name: str = Form(""),
+    purpose: str = Form("声質"),
+    gender: str = Form(""),
+    voice_type: str = Form(""),
+    x_pallette: str = Header(""),
+):
+    # multipartは他サイトのページからも送れてしまうため、独自ヘッダーを必須にする
+    if x_pallette != "1":
+        raise HTTPException(403, "このアプリの画面から追加してください")
+    try:
+        engine.require_ready()
+        data = [(f.filename or "", f.file.read(MAX_FILE_BYTES + 1)) for f in files]
+        DESIGN_ROOT.mkdir(exist_ok=True)
+        result = add_voice(
+            DESIGN_ROOT, data, name=name, purpose=purpose, gender=gender, voice_type=voice_type
+        )
         scan_voices(force=True)
         return result
     except (EngineError, ValueError) as exc:
