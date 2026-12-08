@@ -1,0 +1,14 @@
+{
+  "irodoriRepo": "C:\\AI\\Voice\\Irodori-TTS",
+  "checkpoint": "Aratako/Irodori-TTS-v5-Small",
+  "modelDevice": "cuda",
+  "modelPrecision": "bf16",
+  "codecDevice": "cuda",
+  "codecPrecision": "fp32",
+  "allowOnline": false,
+  "port": 7862,
+  "voiceDirs": [
+    "voices"
+  ],
+  "referenceDir": "voices\\作成ボイス"
+}

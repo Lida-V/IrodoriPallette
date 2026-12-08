@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IrodoriPallette — 声モーフィング</title>
+<style>
+  :root{
+    --bg:#12131a; --bg2:#1a1c26; --panel:#20222f; --panel2:#262939;
+    --line:#33364a; --text:#e8e9f0; --sub:#9aa0b5; --accent:#ff7a59;
+    --accent2:#5ac8fa; --good:#4cd964; --warn:#ffd60a; --bad:#ff5c5c;
+    --chip:#2d3042;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI","Hiragino Sans","Yu Gothic UI",sans-serif;
+       background:var(--bg);color:var(--text);font-size:14px}
+  header{display:flex;align-items:center;gap:12px;padding:10px 16px;
+         background:linear-gradient(90deg,#1c1e2a,#232030);border-bottom:1px solid var(--line)}
+  header h1{font-size:17px;margin:0;letter-spacing:.5px}
+  header h1 .dot{color:var(--accent)}
+  #status{margin-left:auto;color:var(--sub);display:flex;align-items:center;gap:8px}
+  #statusDot{width:9px;height:9px;border-radius:50%;background:var(--warn);display:inline-block}
+  #statusDot.ready{background:var(--good)} #statusDot.error{background:var(--bad)}
+  /* ---- steps ---- */
+  #steps{display:flex;gap:8px;align-items:center;padding:8px 16px;background:var(--bg2);
+         border-bottom:1px solid var(--line);font-size:12.5px;color:var(--sub);flex-wrap:wrap}
+  .step{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line)}
+  .step .no{width:18px;height:18px;border-radius:50%;background:var(--chip);color:var(--text);
+            display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+  .step.on{color:var(--text);border-color:var(--accent)}
+  .step.on .no{background:var(--accent);color:#1c130f}
+  .step.done{color:var(--sub)} .step.done .no{background:var(--good);color:#10240f}
+  .step-arrow{color:var(--line)}
+  main{display:grid;grid-template-columns:290px minmax(0,1fr);height:calc(100vh - 46px - 37px)}
+  /* ---- library ---- */
+  #lib{border-right:1px solid var(--line);background:var(--bg2);display:flex;flex-direction:column;min-height:0}
+  #lib .head{padding:10px 12px 6px;display:flex;align-items:center;gap:8px}
+  #lib .head b{font-size:13px}
+  #libSearch{margin:0 12px 6px;width:calc(100% - 24px)}
+  .filters{padding:0 12px 8px;display:flex;flex-wrap:wrap;gap:5px;border-bottom:1px solid var(--line)}
+  .fchip{border-radius:999px;font-size:11.5px;padding:3px 9px}
+  .fchip.on{background:var(--accent2);border-color:var(--accent2);color:#0d1b24;font-weight:700}
+  .fchip.grp{border-style:dashed}
+  #libList{overflow-y:auto;flex:1;padding:8px}
+  .vcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+         padding:8px 10px;margin-bottom:7px;display:flex;align-items:center;gap:6px}
+  .vcard .nm{flex:1;min-width:0}
+  .vcard .nm .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vcard .nm .m{color:var(--sub);font-size:11px}
+  .vcard .tag{display:inline-block;background:var(--chip);border-radius:6px;padding:0 5px;margin-right:3px}
+  .vgroup{color:var(--sub);font-size:11px;margin:8px 4px 4px;letter-spacing:.5px}
+  button{background:var(--chip);color:var(--text);border:1px solid var(--line);
+         border-radius:8px;padding:5px 10px;cursor:pointer;font-size:13px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#1c130f;font-weight:700}
+  button.small{padding:3px 8px;font-size:12px}
+  button:disabled{opacity:.45;cursor:default}
+  /* ---- workspace ---- */
+  #work{display:flex;flex-direction:column;min-height:0;min-width:0}
+  #panels{overflow-y:auto;flex:1;padding:14px 18px}
+  .tabs{display:flex;gap:6px;margin-bottom:12px;align-items:center;flex-wrap:wrap}
+  .tabs button{border-radius:999px;padding:6px 16px}
+  .tabs button.on{background:var(--accent);border-color:var(--accent);color:#1c130f;font-weight:700}
+  .tabs .tabhint{color:var(--sub);font-size:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+        padding:12px 14px;margin-bottom:12px}
+  .card h3{margin:0 0 10px;font-size:13px;color:var(--sub);letter-spacing:.5px;
+           display:flex;align-items:center;gap:8px}
+  .card h3 .spacer{margin-left:auto}
+  /* ---- goals ---- */
+  .goal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .goal{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+        padding:9px 11px;cursor:pointer;text-align:left}
+  .goal:hover{border-color:var(--accent)}
+  .goal .t{font-weight:700;font-size:13.5px}
+  .goal .d{color:var(--sub);font-size:11.5px;margin-top:3px;line-height:1.45}
+  /* ---- slots ---- */
+  .slot{display:flex;align-items:center;gap:10px;padding:6px 4px}
+  .slot .sw{width:14px;height:14px;border-radius:4px;flex:none}
+  .slot .name{width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .slot input[type=range]{flex:1}
+  .slot .val{width:52px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
+  .slot .val small{color:var(--sub);font-weight:400;font-size:11px}
+  .mixbar{display:flex;height:20px;border-radius:8px;overflow:hidden;margin:8px 4px 2px;
+          border:1px solid var(--line);background:var(--bg2)}
+  .mixbar .seg{display:flex;align-items:center;justify-content:center;font-size:11px;
+               color:#15161d;font-weight:700;white-space:nowrap;overflow:hidden;
+               transition:width .15s ease}
+  .mixbar:empty{display:none}
+  input[type=range]{accent-color:var(--accent);height:22px}
+  .xfade{display:flex;align-items:center;gap:12px;padding:10px 4px 2px}
+  .xfade .side{width:110px;font-weight:700}
+  .xfade .side.right{text-align:right}
+  .xfade input{flex:1;accent-color:var(--accent2)}
+  .hint{color:var(--sub);font-size:12px;margin-top:6px;line-height:1.55}
+  .summary-line{background:var(--bg2);border:1px solid var(--line);border-radius:8px;
+                padding:8px 10px;font-size:13px;margin-top:8px}
+  .empty{color:var(--sub);padding:10px;text-align:center;border:1px dashed var(--line);border-radius:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .chips button{border-radius:999px;font-size:12px;padding:4px 10px}
+  textarea,input[type=text],input[type=number]{background:var(--bg2);border:1px solid var(--line);
+    color:var(--text);border-radius:8px;padding:7px 9px;font-size:13px;font-family:inherit}
+  textarea{width:100%;resize:vertical}
+  select{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .ctl{display:flex;align-items:center;gap:8px}
+  .ctl label{color:var(--sub);font-size:12px}
+  .ctl .cv{width:44px;text-align:right;color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
+  details.card summary{cursor:pointer;color:var(--sub);font-size:13px;user-select:none}
+  details.card[open] summary{margin-bottom:10px}
+  /* ---- bottom bar ---- */
+  #bottom{border-top:1px solid var(--line);background:var(--bg2);padding:10px 18px}
+  #genRow{display:flex;gap:10px;align-items:center}
+  #lineRow{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+  .lchip{font-size:12px;border-radius:999px;padding:4px 10px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #text{flex:1}
+  #player{width:100%;margin-top:8px;height:38px}
+  #genStatus{color:var(--sub);font-size:12px;min-width:180px;text-align:right}
+  #genStatus.busy{color:var(--warn)} #genStatus.err{color:var(--bad)}
+  #history{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px}
+  .hist-item{flex:none;display:flex;gap:4px;align-items:center}
+  .hist-item .play{font-size:12px;border-radius:999px}
+  .hist-item .play.playing{border-color:var(--accent2);color:var(--accent2)}
+  .hist-item .restore{font-size:11px;border-radius:999px;padding:3px 7px;color:var(--sub)}
+  #saveRow{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--warn);
+        border-top-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  #toast{position:fixed;bottom:18px;right:18px;background:#3a1f27;border:1px solid var(--bad);
+         color:#ffd9d9;padding:10px 14px;border-radius:10px;display:none;max-width:420px;z-index:9}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎨 Irodori<span class="dot">Pallette</span> <span style="color:var(--sub);font-size:12px;font-weight:400">— 声モーフィング for Irodori-TTS</span></h1>
+  <div id="status"><span id="statusDot"></span><span id="statusText">接続中...</span></div>
+</header>
+<div id="steps">
+  <span class="step" id="step1"><span class="no">1</span>声の素材を選ぶ</span>
+  <span class="step-arrow">→</span>
+  <span class="step" id="step2"><span class="no">2</span>声の混ぜ方と演技を調整</span>
+  <span class="step-arrow">→</span>
+  <span class="step" id="step3"><span class="no">3</span>聴く・保存する</span>
+</div>
+<main>
+  <!-- ================= library ================= -->
+  <aside id="lib">
+    <div class="head"><b>🎙️ 声素材</b>
+      <button class="small" id="rescanBtn" title="フォルダを再スキャン" style="margin-left:auto">↻ 再スキャン</button>
+    </div>
+    <details id="designBox" style="margin:0 12px 8px">
+      <summary style="cursor:pointer;font-size:12.5px">✨ 音源なしで声を作る</summary>
+      <button class="small primary" id="defaultVoicesBtn" style="width:100%;margin-top:8px">標準の声（8人）を作る</button>
+      <div class="hint">または、言葉で説明して1人作る</div>
+      <textarea id="designCaption" rows="3" placeholder="例: 落ち着いた低めの大人の女性の声。温かみのある響き。"></textarea>
+      <div class="row" style="gap:6px;margin-top:6px">
+        <input type="text" id="designName" placeholder="声の名前" style="flex:1;min-width:0">
+        <select id="designGender"><option value="">性別</option><option>女性</option><option>男性</option></select>
+        <button class="small" id="designBtn">作る</button>
+      </div>
+      <div class="hint" id="designStatus"></div>
+    </details>
+    <input type="text" id="libSearch" placeholder="🔍 素材名で検索">
+    <div class="filters" id="purposeFilters">
+      <button class="fchip on" data-pf="all">すべて</button>
+      <button class="fchip" data-pf="timbre">声質用</button>
+      <button class="fchip" data-pf="style">口調用</button>
+      <button class="fchip" data-pf="other">その他</button>
+    </div>
+    <div class="filters" id="genderFilters">
+      <button class="fchip on" data-gf="all">性別: すべて</button>
+      <button class="fchip" data-gf="女性">女性</button>
+      <button class="fchip" data-gf="男性">男性</button>
+    </div>
+    <div class="filters" id="typeFilters"></div>
+    <div id="libList"></div>
+    <div style="padding:8px 12px;border-top:1px solid var(--line);color:var(--sub);font-size:11px;line-height:1.5">
+      データベース素材は annotation.json の性別・タイプで絞り込めます。その他の素材は名前（名前_声質／名前_ささやき等）から自動判定します
+    </div>
+  </aside>
+
+  <!-- ================= workspace ================= -->
+  <section id="work">
+    <div id="panels">
+      <div class="tabs">
+        <button id="tabBlend" class="on">🪄 声を作る（ブレンド）</button>
+        <button id="tabSplit">🧪 素材の口調を借りる（実験的）</button>
+        <span class="tabhint" id="tabHint">声そのものを混ぜて、新しい声を作ります</span>
+      </div>
+
+      <!-- blend mode -->
+      <div id="blendPanel" class="card">
+        <h3>パレット — 混ぜる声
+          <span class="spacer ctl">
+            <label>混ぜ方</label>
+            <select id="blendMethod">
+              <option value="state_lerp">なめらかに混ぜる(推奨)</option>
+              <option value="concat">素材をつなげて使う(同じ人の複数クリップ向き)</option>
+            </select>
+            <button class="small" id="clearBlend">クリア</button>
+          </span>
+        </h3>
+        <div id="blendSlots"></div>
+        <div class="mixbar" id="mixbar-blend"></div>
+        <div id="xfadeWrap"></div>
+        <div class="hint">
+          スライダーの数字が、そのまま実際の配合割合(%)です。2声のときは下のクロスフェーダーでも調整できます。
+          聴こえ方は片側に寄ることがあるので、耳で聴きながら細かく動かしてください。
+        </div>
+      </div>
+
+      <!-- split mode -->
+      <div id="splitPanel" class="card" style="display:none">
+        <h3>🎨 声質パレット(声の質感・音色)
+          <span class="spacer"><button class="small" id="clearTimbre">クリア</button></span>
+        </h3>
+        <div id="timbreSlots"></div>
+        <div class="mixbar" id="mixbar-timbre"></div>
+        <div style="height:10px"></div>
+        <h3>💬 口調パレット(話し方・間・抑揚のクセ)
+          <span class="spacer"><button class="small" id="clearStyle">クリア</button></span>
+        </h3>
+        <div id="styleSlots"></div>
+        <div class="mixbar" id="mixbar-style"></div>
+        <div class="summary-line" id="splitSummary">声質と口調を選ぶと、どんな声になるかここに表示されます。</div>
+        <div class="row" style="margin-top:10px">
+          <div class="ctl"><label>声質の移し具合</label>
+            <input type="range" id="splitStrength" min="0" max="120" step="5" value="90" style="width:180px">
+            <span class="cv" id="splitStrengthV">90%</span></div>
+        </div>
+        <div class="hint">
+          口調パレットの音声を加工して、声質パレット側の音域と音色へ寄せた参照を作ります。
+          <b>実験的な機能</b>で、話し方が移らない素材もあります。感情や話し方を確実に変えたいときは、下の「演技」を使ってください。
+        </div>
+      </div>
+
+      <!-- acting -->
+      <div class="card">
+        <h3>🎭 演技（話し方・感情）<span style="font-weight:400">声はそのままで、読み方だけ変えます</span></h3>
+        <div class="goal-grid" id="goalGrid"></div>
+        <div class="hint" style="margin:10px 0 4px">話し方の指示（自由に書けます）</div>
+        <textarea id="styleCaption" rows="2" placeholder="例: 落ち着いた声で、ゆっくりと自然に読み上げる。"></textarea>
+        <div class="row" style="margin-top:8px">
+          <div class="ctl"><label>全体の演技タグ（英語）</label>
+            <input type="text" id="leadTag" placeholder="例: cheerful, animated" style="width:210px"></div>
+          <div class="ctl"><label>全体の読み方</label>
+            <select id="wrapTag">
+              <option value="">指定なし</option>
+              <option value="whisper">ささやき</option>
+              <option value="soft">やわらかく</option>
+              <option value="slow">ゆっくり</option>
+              <option value="fast">速く</option>
+              <option value="forceful">力強く</option>
+            </select></div>
+        </div>
+        <div class="hint" style="margin-top:8px">セリフの途中に入れる（カーソル位置に挿入。強調は文字を選んでから）</div>
+        <div class="chips" id="tagChips"></div>
+        <div class="row">
+          <div class="ctl"><label>指示の効き具合</label>
+            <input type="range" id="cfgStyle" min="0" max="10" step="0.5" value="5" style="width:130px">
+            <span class="cv" id="cfgStyleV">5.0</span></div>
+          <div class="ctl"><label>タグの効き具合</label>
+            <input type="range" id="cfgTag" min="0" max="10" step="0.5" value="5" style="width:130px">
+            <span class="cv" id="cfgTagV">5.0</span></div>
+          <div class="ctl"><label>話速（左=遅い／右=速い）</label>
+            <input type="range" id="durationScale" min="0.6" max="1.6" step="0.05" value="1" style="width:130px">
+            <span class="cv" id="durationScaleV">1.00</span></div>
+        </div>
+        <div class="hint">演技が効きにくいときは、指示の効き具合を上げるか、詳細設定の「声の似せ具合」を下げてください。</div>
+      </div>
+
+      <!-- advanced -->
+      <details class="card">
+        <summary>⚙️ 詳細設定（似せ具合・速度・シード）</summary>
+        <div class="row" style="margin-bottom:8px">
+          <div class="ctl"><label>声の似せ具合</label>
+            <input type="range" id="cfgSpeaker" min="0" max="10" step="0.5" value="5" style="width:120px">
+            <span class="cv" id="cfgSpeakerV">5.0</span></div>
+          <div class="ctl"><label>声質ブースト（上級者向け）</label>
+            <input type="range" id="kvScale" min="1" max="2" step="0.05" value="1" style="width:120px">
+            <span class="cv" id="kvScaleV">off</span></div>
+        </div>
+        <div class="row">
+          <div class="ctl"><label><input type="checkbox" id="fastPreview"> 下書きモード（速い・粗め）</label></div>
+          <div class="ctl"><label><input type="checkbox" id="seedLock" checked> シード固定（同じ設定を再現）</label>
+            <input type="number" id="seed" value="12345" style="width:90px">
+            <button class="small" id="seedDice" title="ランダムに変更">🎲</button></div>
+        </div>
+        <div class="hint">シード固定中は「設定の差=声の差」として聴き比べできます。品質確認は下書きモードOFFで。</div>
+      </details>
+    </div>
+
+    <!-- ================= bottom ================= -->
+    <div id="bottom">
+      <div id="lineRow">
+        <span style="font-size:12px;color:var(--sub)">セリフ:</span>
+        <select id="lineSet" style="min-width:130px"></select>
+        <span id="lineChips" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></span>
+        <button class="small" id="lineAddBtn" title="いまのセリフをマイセリフに追加">＋ マイセリフに追加</button>
+      </div>
+      <div id="genRow">
+        <input type="text" id="text" value="こんにちは。今日はとてもいい天気ですね。新しい声はどうでしょうか。">
+        <label class="ctl" title="スライダー操作で自動生成"><input type="checkbox" id="autoGen" checked> 自動で試聴</label>
+        <button class="primary" id="genBtn">▶ 生成して聴く</button>
+        <span id="genStatus">待機中</span>
+      </div>
+      <audio id="player" controls></audio>
+      <div id="history"></div>
+      <div id="saveRow">
+        <button id="renderBtn">💾 高品質でWAV保存</button>
+        <input type="text" id="presetName" placeholder="名前（プリセット／ファイル名）" style="width:190px">
+        <button id="presetSaveBtn">🎨 プリセット保存</button>
+        <select id="presetList" style="min-width:140px">
+          <option value="">プリセット読込...</option>
+        </select>
+        <span class="hint" id="saveInfo"></span>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = (id)=>document.getElementById(id);
+const SLOT_COLORS = ["#ff7a59","#5ac8fa","#ffd60a","#4cd964","#c792ea","#f78fb3","#7ed6df"];
+
+const state = {
+  mode: "blend",
+  blendMethod: "state_lerp",
+  slots: { blend: [], timbre: [], style: [] },   // {id,name,weight}
+  ready: false,
+  seq: 0,
+  history: [],
+  voices: [],
+  meta: new Map(),       // voice_id -> {purpose, styleKey, base, types}
+  filterPurpose: "all",
+  filterGender: "all",
+  filterType: "all",
+  filterText: "",
+  generatedOnce: false,
+  auditioner: new Audio(),
+};
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+// ---------------- voice meta (名前からの自動判定) ----------------
+const STYLE_KEYS = ["ささやき","元気","落ち着いた","落ち着き","怒り","悲しい","悲し","疑問","ナレーション","ツンデレ","照れ","かわいい","甘い","色っぽい"];
+const TYPE_KEYS = ["少女","少年","青年","女性","男性","お姉さん","中性","リダ"];
+function parseVoice(v){
+  const name = v.name;
+  const m = name.match(/[_＿]([^_＿]+)$/);
+  const suffix = m ? m[1] : "";
+  let purpose = "other", styleKey = "";
+  if(/声質/.test(suffix)) purpose = "timbre";
+  else {
+    const hit = STYLE_KEYS.find(s=>suffix.includes(s));
+    if(hit){ purpose = "style"; styleKey = hit; }
+  }
+  if(purpose === "other" && /ささやき|whisper/i.test(name)){ purpose = "style"; styleKey = "ささやき"; }
+  const base = m ? name.slice(0, m.index) : name;
+  // 性別・タイプは annotation.json 由来のAPI情報を優先し、無ければ名前から推定する
+  let gender = v.gender || "";
+  let types = [];
+  if(v.voice_type) types.push(v.voice_type);
+  if(!gender && !types.length){
+    types = TYPE_KEYS.filter(t=> t==="リダ" ? /リダ|Lida/i.test(name) : name.includes(t));
+  }
+  if(!gender){
+    if(types.some(t=>["少女","女性","若い女性","大人の女性","お姉さん","子供"].includes(t))) gender = "女性";
+    else if(types.some(t=>["少年","青年","男性","大人の男性"].includes(t))) gender = "男性";
+  }
+  return { purpose, styleKey, base, types, gender };
+}
+function purposeLabel(meta){
+  if(meta.purpose === "timbre") return "声質用";
+  if(meta.purpose === "style") return "口調用";
+  return "";
+}
+
+// ---------------- status ----------------
+async function pollStatus(){
+  try{
+    const r = await (await fetch("/api/status")).json();
+    const dot = $("statusDot"), txt = $("statusText");
+    if(r.state === "ready"){ dot.className="ready"; txt.textContent = "モデル準備完了"; state.ready = true; }
+    else if(r.state === "error"){ dot.className="error"; txt.textContent = "エラー: " + r.detail; }
+    else { dot.className=""; txt.textContent = r.detail || "ロード中..."; }
+    if(!state.ready) setTimeout(pollStatus, 1500);
+  }catch(e){ setTimeout(pollStatus, 2000); }
+}
+
+// ---------------- library ----------------
+let libKnown = "";
+async function loadVoices(force=false){
+  try{
+    const r = await (await fetch("/api/voices" + (force?"?force=1":""))).json();
+    const key = JSON.stringify(r.voices.map(v=>v.id+v.seconds));
+    if(key === libKnown && !force) return;
+    libKnown = key;
+    state.voices = r.voices;
+    state.meta = new Map(r.voices.map(v=>[v.id, parseVoice(v)]));
+    renderTypeFilters();
+    renderLibrary();
+    if(!r.voices.length) $("designBox").open = true;
+    // 既存スロットの掃除(削除された素材を除く)
+    for(const kind of ["blend","timbre","style"]){
+      state.slots[kind] = state.slots[kind].filter(s=>state.voices.some(v=>v.id===s.id));
+    }
+    renderSlots();
+  }catch(e){ /* offline中は無視 */ }
+}
+function voiceVisible(v){
+  const meta = state.meta.get(v.id) || {purpose:"other", types:[]};
+  if(state.filterPurpose !== "all" && meta.purpose !== state.filterPurpose) return false;
+  if(state.filterGender !== "all" && meta.gender !== state.filterGender) return false;
+  if(state.filterType !== "all" && !meta.types.includes(state.filterType)) return false;
+  if(state.filterText && !v.name.toLowerCase().includes(state.filterText.toLowerCase())) return false;
+  return true;
+}
+function renderTypeFilters(){
+  const box = $("typeFilters"); box.innerHTML = "";
+  const present = new Set();
+  for(const v of state.voices){ (state.meta.get(v.id)?.types||[]).forEach(t=>present.add(t)); }
+  const mk = (key, label)=>{
+    const b = document.createElement("button");
+    b.className = "fchip grp" + (state.filterType===key ? " on" : "");
+    b.textContent = label;
+    b.onclick = ()=>{ state.filterType = key; renderTypeFilters(); renderLibrary(); };
+    box.appendChild(b);
+  };
+  mk("all", "タイプ: すべて");
+  const ORDER = ["少女","少年","青年","若い女性","大人の女性","大人の男性","子供","女性","男性","お姉さん","中性","リダ"];
+  for(const t of ORDER) if(present.has(t)) mk(t, t);
+}
+function renderLibrary(){
+  const box = $("libList"); box.innerHTML = "";
+  const voices = state.voices.filter(voiceVisible);
+  let lastGroup = null;
+  for(const v of voices){
+    if(v.group !== lastGroup){
+      lastGroup = v.group;
+      const g = document.createElement("div"); g.className="vgroup"; g.textContent = "📁 " + v.group;
+      box.appendChild(g);
+    }
+    const meta = state.meta.get(v.id) || {purpose:"other", types:[]};
+    const card = document.createElement("div"); card.className = "vcard";
+    const tags = [...new Set([purposeLabel(meta), meta.gender, ...meta.types].filter(Boolean))]
+      .map(t=>`<span class="tag">${esc(t)}</span>`).join("");
+    card.innerHTML = `
+      <button class="small" title="素材を試聴">▶</button>
+      <div class="nm"><div class="n">${esc(v.name)}</div>
+        <div class="m">${tags}${v.seconds ? v.seconds.toFixed(1)+"秒" : ""}${v.files>1 ? " · "+v.files+"クリップ" : ""}${v.error?" ⚠":""}</div></div>`;
+    card.children[0].onclick = ()=>{ state.auditioner.src = `/api/voices/${v.id}/audio`; state.auditioner.play(); };
+    if(state.mode === "blend"){
+      const b = document.createElement("button");
+      b.className = "small"; b.textContent = "＋"; b.title = "パレットに追加";
+      b.onclick = ()=> addToPalette(v, "blend");
+      card.appendChild(b);
+    } else {
+      const b1 = document.createElement("button");
+      b1.className = "small"; b1.textContent = "声質＋"; b1.title = "声質パレットに追加";
+      b1.onclick = ()=> addToPalette(v, "timbre");
+      const b2 = document.createElement("button");
+      b2.className = "small"; b2.textContent = "口調＋"; b2.title = "口調パレットに追加";
+      b2.onclick = ()=> addToPalette(v, "style");
+      card.appendChild(b1); card.appendChild(b2);
+    }
+    box.appendChild(card);
+  }
+  if(!state.voices.length) box.innerHTML = `<div class="empty">素材がまだありません。<br>上の「✨ 音源なしで声を作る」で作るか、<br>voices/ フォルダに wav を置いてください。</div>`;
+  else if(!voices.length) box.innerHTML = `<div class="empty">絞り込みに合う素材がありません。</div>`;
+}
+document.querySelectorAll("#purposeFilters .fchip").forEach(b=>{
+  b.onclick = ()=>{
+    state.filterPurpose = b.dataset.pf;
+    document.querySelectorAll("#purposeFilters .fchip").forEach(x=>x.classList.toggle("on", x===b));
+    renderLibrary();
+  };
+});
+document.querySelectorAll("#genderFilters .fchip").forEach(b=>{
+  b.onclick = ()=>{
+    state.filterGender = b.dataset.gf;
+    document.querySelectorAll("#genderFilters .fchip").forEach(x=>x.classList.toggle("on", x===b));
+    renderLibrary();
+  };
+});
+$("libSearch").addEventListener("input", ()=>{ state.filterText = $("libSearch").value; renderLibrary(); });
+
+function addToPalette(v, kind){
+  const arr = state.slots[kind];
+  if(arr.some(s=>s.id===v.id)){ toast(`「${v.name}」は既に${kind==="timbre"?"声質":kind==="style"?"口調":"パレット"}に入っています`, true); return; }
+  if(arr.length >= 6){ toast("スロットは最大6声までです"); return; }
+  arr.push({id:v.id, name:v.name, weight: arr.length===0 ? 100 : 50});
+  renderSlots(); scheduleGen();
+}
+
+// ---------------- 演技プリセット ----------------
+const GOALS = [
+  {label:"😐 指定なし", desc:"素材の声のまま読む", caption:"", tag:"", wrap:"", styleKey:""},
+  {label:"⚡ 元気", desc:"明るくはきはき", caption:"明るく元気な話し方。テンポは速めで、抑揚を大きく弾むように話す。", tag:"cheerful, animated", wrap:"", styleKey:"元気"},
+  {label:"🌸 落ち着き", desc:"ゆったり優しく", caption:"落ち着いた優しい話し方で、ゆっくりと自然に話す。", tag:"calm, gentle", wrap:"", styleKey:"落ち着"},
+  {label:"🤫 ささやき", desc:"そっと小声で", caption:"ささやくような小さな声で、そっと話す。", tag:"hushed, breathy", wrap:"whisper", styleKey:"ささやき"},
+  {label:"😢 悲しげ", desc:"しんみりと", caption:"沈んだ悲しげな話し方。ゆっくりと静かに、消え入るように話す。", tag:"sad, subdued", wrap:"", styleKey:"悲し"},
+  {label:"😠 怒り", desc:"強い口調で", caption:"怒っている強い口調で、鋭く言い切るように話す。", tag:"angry", wrap:"forceful", styleKey:"怒り"},
+  {label:"📖 ナレーション", desc:"聞き取りやすく", caption:"落ち着いたナレーション。一定のペースで、明瞭に丁寧に読み上げる。", tag:"calm, measured narration", wrap:"", styleKey:"ナレーション"},
+  {label:"🎀 かわいく", desc:"甘えるように", caption:"かわいらしく、甘えるように弾んだ調子で話す。", tag:"playful, sweet", wrap:"", styleKey:"かわい"},
+  {label:"💋 色っぽく", desc:"甘くゆったり", caption:"色っぽく甘い雰囲気で、ゆったりと息を混ぜて話す。", tag:"breathy, sultry", wrap:"soft", styleKey:"色っぽい"},
+];
+for(const g of GOALS){
+  const b = document.createElement("button");
+  b.className = "goal";
+  b.innerHTML = `<div class="t">${esc(g.label)}</div><div class="d">${esc(g.desc)}</div>`;
+  b.onclick = ()=> applyGoal(g);
+  $("goalGrid").appendChild(b);
+}
+function findVoiceByStyle(styleKey){
+  return state.voices.find(v=>{
+    const meta = state.meta.get(v.id);
+    return meta && meta.purpose === "style" && (meta.styleKey.includes(styleKey) || styleKey.includes(meta.styleKey) || v.name.includes(styleKey));
+  });
+}
+function applyGoal(g){
+  $("styleCaption").value = g.caption;
+  $("leadTag").value = g.tag;
+  $("wrapTag").value = g.wrap;
+  // 「素材の口調を借りる」を開いているときは、合う口調素材も選ぶ
+  if(state.mode === "split" && g.styleKey){
+    const sv = findVoiceByStyle(g.styleKey);
+    if(sv){
+      state.slots.style = [{id:sv.id, name:sv.name, weight:100}];
+      toast(`口調に「${sv.name}」をセットしました`, true);
+      renderSlots();
+    }
+  }
+  scheduleGen();
+}
+
+// ---------------- セリフ内のタグ ----------------
+const INLINE_TAGS = [
+  ["くすっと笑う","[soft breathy chuckle]"], ["ため息","[breathy sigh]"], ["息を吸う","[soft inhalation]"],
+  ["はっと息をのむ","[sharp gasp]"], ["間をあける","[pause]"],
+  ["選択部分を強調","emphasis"], ["選択部分をささやき","whisper"],
+];
+for(const [label, tag] of INLINE_TAGS){
+  const b = document.createElement("button"); b.textContent = label;
+  b.onclick = ()=>{
+    const box = $("text");
+    const a = box.selectionStart ?? box.value.length, z = box.selectionEnd ?? a;
+    if(tag.startsWith("[")) box.setRangeText(tag, a, a, "end");
+    else {
+      if(a === z){ toast("下のセリフ欄で、対象の文字を選んでから押してください"); return; }
+      box.setRangeText(`<${tag}>${box.value.slice(a, z)}</${tag}>`, a, z, "end");
+    }
+    scheduleGen();
+  };
+  $("tagChips").appendChild(b);
+}
+
+// ---------------- slots ----------------
+function sharesOf(kind){
+  const arr = state.slots[kind];
+  const total = arr.reduce((a,s)=>a+(s.weight>0?s.weight:0), 0);
+  const map = new Map();
+  for(const s of arr) map.set(s, total>0 && s.weight>0 ? s.weight/total : 0);
+  return map;
+}
+function updateMixDisplays(kind){
+  const shares = sharesOf(kind);
+  const arr = state.slots[kind];
+  const boxId = {blend:"blendSlots", timbre:"timbreSlots", style:"styleSlots"}[kind];
+  const rows = $(boxId).querySelectorAll(".slot");
+  rows.forEach((row, i)=>{
+    const s = arr[i]; if(!s) return;
+    const val = row.querySelector(".val");
+    if(s.weight <= 0) val.innerHTML = `<small>除外</small>`;
+    else val.innerHTML = `${Math.round(shares.get(s)*100)}<small>%</small>`;
+  });
+  const bar = $("mixbar-" + kind);
+  if(bar){
+    bar.innerHTML = "";
+    arr.forEach((s, i)=>{
+      const sh = shares.get(s) || 0;
+      if(sh <= 0) return;
+      const seg = document.createElement("div");
+      seg.className = "seg";
+      seg.style.width = (sh*100) + "%";
+      seg.style.background = SLOT_COLORS[i%SLOT_COLORS.length];
+      const pct = Math.round(sh*100);
+      seg.textContent = sh > 0.14 ? `${s.name} ${pct}%` : (sh > 0.07 ? `${pct}%` : "");
+      seg.title = `${s.name} ${pct}%`;
+      bar.appendChild(seg);
+    });
+  }
+}
+function slotRow(kind, s, idx){
+  const div = document.createElement("div"); div.className="slot";
+  div.innerHTML = `
+    <span class="sw" style="background:${SLOT_COLORS[idx%SLOT_COLORS.length]}"></span>
+    <span class="name" title="${esc(s.name)}">${esc(s.name)}</span>
+    <input type="range" min="0" max="100" step="1" value="${s.weight}">
+    <span class="val"></span>
+    <button class="small" title="外す">✕</button>`;
+  const range = div.children[2];
+  range.oninput = ()=>{ s.weight = +range.value; updateMixDisplays(kind); syncXfade(); scheduleGen(); };
+  div.children[4].onclick = ()=>{ state.slots[kind] = state.slots[kind].filter(x=>x!==s); renderSlots(); scheduleGen(); };
+  return div;
+}
+function updateSteps(){
+  const anySlot = ["blend","timbre","style"].some(k=>state.slots[k].length);
+  $("step1").className = "step" + (anySlot ? " done" : " on");
+  $("step2").className = "step" + (state.generatedOnce ? " done" : anySlot ? " on" : "");
+  $("step3").className = "step" + (state.generatedOnce ? " on" : "");
+}
+function updateSplitSummary(){
+  const el = $("splitSummary");
+  const t = state.slots.timbre.map(s=>s.name).join("＋");
+  const s = state.slots.style.map(s=>s.name).join("＋");
+  if(t && s) el.textContent = `💬「${s}」の話し方で、🎨「${t}」の声で読みます。`;
+  else if(s) el.textContent = `💬「${s}」の話し方を使います。声質パレットにも声を選ぶと、声そのものも移せます。`;
+  else if(t) el.textContent = `🎨「${t}」の声を使います。口調パレットにも声を選ぶと、その話し方になります。`;
+  else el.textContent = "声質と口調を選ぶと、どんな声になるかここに表示されます。";
+}
+function renderSlots(){
+  for(const [kind, boxId] of [["blend","blendSlots"],["timbre","timbreSlots"],["style","styleSlots"]]){
+    const box = $(boxId); box.innerHTML = "";
+    const arr = state.slots[kind];
+    if(!arr.length){
+      box.innerHTML = `<div class="empty">← 左の素材から追加してください</div>`;
+      const bar = $("mixbar-" + kind); if(bar) bar.innerHTML = "";
+      continue;
+    }
+    arr.forEach((s,i)=> box.appendChild(slotRow(kind,s,i)));
+    updateMixDisplays(kind);
+  }
+  renderXfade();
+  updateSplitSummary();
+  updateSteps();
+}
+function renderXfade(){
+  const wrap = $("xfadeWrap"); wrap.innerHTML = "";
+  const arr = state.slots.blend;
+  if(state.mode!=="blend" || arr.length!==2) return;
+  const div = document.createElement("div"); div.className="xfade";
+  const ratio = Math.round(100 * arr[1].weight / Math.max(1, arr[0].weight + arr[1].weight));
+  div.innerHTML = `
+    <span class="side">${esc(arr[0].name)}</span>
+    <input type="range" min="0" max="100" step="1" value="${ratio}" list="xfadeTicks">
+    <datalist id="xfadeTicks">
+      <option value="0"></option><option value="25"></option><option value="50"></option>
+      <option value="75"></option><option value="100"></option>
+    </datalist>
+    <span class="side right">${esc(arr[1].name)}</span>`;
+  div.querySelector("input").oninput = (e)=>{
+    const r = +e.target.value;
+    arr[0].weight = 100 - r; arr[1].weight = r;
+    const rows = $("blendSlots").querySelectorAll(".slot input[type=range]");
+    rows.forEach((el, i)=>{ if(arr[i]) el.value = arr[i].weight; });
+    updateMixDisplays("blend");
+    scheduleGen();
+  };
+  wrap.appendChild(div);
+}
+function syncXfade(){ renderXfade(); }
+$("clearBlend").onclick = ()=>{ state.slots.blend = []; renderSlots(); scheduleGen(); };
+$("clearTimbre").onclick = ()=>{ state.slots.timbre = []; renderSlots(); scheduleGen(); };
+$("clearStyle").onclick = ()=>{ state.slots.style = []; renderSlots(); scheduleGen(); };
+
+// ---------------- tabs ----------------
+$("tabBlend").onclick = ()=> setMode("blend");
+$("tabSplit").onclick = ()=> setMode("split");
+function setMode(m){
+  state.mode = m;
+  $("tabBlend").classList.toggle("on", m==="blend");
+  $("tabSplit").classList.toggle("on", m==="split");
+  $("blendPanel").style.display = m==="blend" ? "" : "none";
+  $("splitPanel").style.display = m==="split" ? "" : "none";
+  $("tabHint").textContent = m==="blend"
+    ? "声そのものを混ぜて、新しい声を作ります"
+    : "音声素材の話し方を借りて、別の声質と組み合わせます";
+  if(m==="split" && !state.slots.timbre.length && !state.slots.style.length && state.slots.blend.length){
+    state.slots.timbre = state.slots.blend.map(s=>({...s}));
+    state.slots.style = state.slots.blend.map(s=>({...s}));
+  }
+  renderLibrary();
+  renderSlots(); scheduleGen();
+}
+
+// ---------------- controls ----------------
+function bindRange(id, viewId, fmt, onchange){
+  const el = $(id);
+  const update = ()=>{ $(viewId).textContent = fmt(+el.value); };
+  el.oninput = ()=>{ update(); onchange && onchange(); };
+  update();
+}
+bindRange("splitStrength","splitStrengthV", v=>v+"%", scheduleGen);
+bindRange("cfgStyle","cfgStyleV", v=>v.toFixed(1), scheduleGen);
+bindRange("cfgTag","cfgTagV", v=>v.toFixed(1), scheduleGen);
+bindRange("durationScale","durationScaleV", v=>v.toFixed(2), scheduleGen);
+bindRange("cfgSpeaker","cfgSpeakerV", v=>v.toFixed(1), scheduleGen);
+bindRange("kvScale","kvScaleV", v=> Math.abs(v-1)<0.001 ? "off" : v.toFixed(2), scheduleGen);
+$("styleCaption").addEventListener("input", ()=>scheduleGen(900));
+$("leadTag").addEventListener("input", ()=>scheduleGen(900));
+$("wrapTag").onchange = ()=>scheduleGen();
+$("text").addEventListener("input", ()=>scheduleGen(900));
+$("fastPreview").onchange = ()=>scheduleGen();
+$("seedLock").onchange = ()=>scheduleGen();
+$("seed").onchange = ()=>scheduleGen();
+$("seedDice").onclick = ()=>{ $("seed").value = Math.floor(Math.random()*1e9); $("seedLock").checked = true; scheduleGen(); };
+
+// ---------------- recipe ----------------
+function weightsOf(kind){
+  const o = {};
+  for(const s of state.slots[kind]) if(s.weight>0) o[s.id] = s.weight/100;
+  return o;
+}
+function buildRecipe(){
+  const fast = $("fastPreview").checked;
+  return {
+    mode: state.mode,
+    blend_method: $("blendMethod").value,
+    blend_weights: weightsOf("blend"),
+    timbre_weights: weightsOf("timbre"),
+    style_weights: weightsOf("style"),
+    text: $("text").value.trim() || "こんにちは。",
+    style_caption: $("styleCaption").value.trim(),
+    cfg_style: +$("cfgStyle").value,
+    cfg_tag: +$("cfgTag").value,
+    lead_tag: $("leadTag").value.trim(),
+    wrap_tag: $("wrapTag").value,
+    cfg_speaker: +$("cfgSpeaker").value,
+    speaker_kv_scale: Math.abs(+$("kvScale").value - 1) < 0.001 ? null : +$("kvScale").value,
+    duration_scale: +(1 / +$("durationScale").value).toFixed(3),
+    num_steps: fast ? 8 : 40,
+    t_schedule: fast ? "sway" : "linear",
+    seed: $("seedLock").checked ? (+$("seed").value|0) : null,
+    split_strength: +$("splitStrength").value / 100,
+  };
+}
+function recipeReady(){
+  const r = buildRecipe();
+  if(r.mode==="blend") return Object.keys(r.blend_weights).length > 0;
+  return Object.keys(r.timbre_weights).length > 0 || Object.keys(r.style_weights).length > 0;
+}
+
+// ---------------- generation ----------------
+let debounceTimer = null, inFlight = false, queued = false;
+function scheduleGen(delay=450){
+  if(!$("autoGen").checked) return;
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(()=>generate(false), delay);
+}
+$("genBtn").onclick = ()=>generate(false);
+
+async function generate(final){
+  if(!state.ready){ toast("モデルのロードが終わるまでお待ちください"); return; }
+  if(!recipeReady()){ setGenStatus("パレットに声を追加してください",""); return; }
+  if(inFlight){ queued = true; return; }
+  inFlight = true;
+  const seq = ++state.seq;
+  const recipe = buildRecipe();
+  setGenStatus(`<span class="spin"></span> 生成中...`, "busy");
+  try{
+    const t0 = performance.now();
+    const res = await fetch("/api/synthesize", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({recipe, seq, final})
+    });
+    const data = await res.json();
+    if(data.stale){ /* 古いリクエスト: 無視 */ }
+    else if(data.error){ setGenStatus("エラー","err"); toast(data.error); }
+    else{
+      const ms = Math.round(performance.now()-t0);
+      state.generatedOnce = true;
+      playUrl(data.url);
+      pushHistory(recipe, data);
+      updateSteps();
+      setGenStatus(`${data.cached ? "⚡キャッシュ" : (ms/1000).toFixed(1)+"秒"} · ${data.audio_sec}s音声 · seed ${data.seed ?? "-"}`,"");
+    }
+  }catch(e){ setGenStatus("通信エラー","err"); toast(String(e)); }
+  inFlight = false;
+  if(queued){ queued = false; generate(false); }
+}
+function setGenStatus(html, cls){ const el=$("genStatus"); el.innerHTML=html; el.className=cls||""; }
+function playUrl(url){
+  const p = $("player");
+  p.src = url;
+  p.play().catch(()=>{ /* 初回はユーザー操作後に再生可能 */ });
+}
+
+// ---------------- history ----------------
+function summarize(recipe){
+  const names = (w, kind)=> state.slots[kind].filter(s=>w[s.id]).map(s=>`${s.name}${Math.round(w[s.id]*100)}`).join("+");
+  let core = recipe.mode==="blend"
+    ? names(recipe.blend_weights,"blend")
+    : `質[${names(recipe.timbre_weights,"timbre")}]×調[${names(recipe.style_weights,"style")}]`;
+  if(recipe.style_caption || recipe.lead_tag || recipe.wrap_tag) core += " 🎭";
+  return core || "morph";
+}
+function pushHistory(recipe, data){
+  const item = { recipe: JSON.parse(JSON.stringify(recipe)), url: data.url,
+                 label: summarize(recipe), seed: data.seed };
+  state.history.unshift(item);
+  if(state.history.length > 12) state.history.pop();
+  const box = $("history"); box.innerHTML = "";
+  state.history.forEach((h)=>{
+    const wrap = document.createElement("span"); wrap.className = "hist-item";
+    const b = document.createElement("button");
+    b.className = "play"; b.textContent = "▶ " + h.label; b.title = "クリックで再生";
+    b.onclick = ()=>{ playUrl(h.url); box.querySelectorAll(".play").forEach(x=>x.classList.remove("playing")); b.classList.add("playing"); };
+    const r = document.createElement("button");
+    r.className = "restore"; r.textContent = "↩ 復元"; r.title = "この設定をパレットに戻す";
+    r.onclick = ()=> restoreRecipe(h.recipe);
+    const s = document.createElement("button");
+    s.className = "restore"; s.textContent = "🎙 保存"; s.title = "この声を高品質で書き出し、リファレンスとしてデータベースに保存";
+    s.onclick = ()=> saveReference(h);
+    wrap.appendChild(b); wrap.appendChild(r); wrap.appendChild(s);
+    box.appendChild(wrap);
+  });
+}
+function restoreRecipe(r){
+  setMode(r.mode);
+  $("blendMethod").value = r.blend_method;
+  const apply = (kind, weights)=>{
+    for(const s of state.slots[kind]) s.weight = Math.round((weights[s.id]||0)*100);
+  };
+  apply("blend", r.blend_weights); apply("timbre", r.timbre_weights); apply("style", r.style_weights);
+  $("styleCaption").value = r.style_caption ?? r.caption ?? "";   // captionはv4版の保存形式
+  $("cfgStyle").value = r.cfg_style ?? 5; $("cfgTag").value = r.cfg_tag ?? 5;
+  $("leadTag").value = (r.lead_tag || "").replace(/^\[|\]$/g, "");
+  $("wrapTag").value = r.wrap_tag || "";
+  $("cfgSpeaker").value = r.cfg_speaker;
+  $("durationScale").value = (1/(r.duration_scale||1)).toFixed(2);
+  $("kvScale").value = r.speaker_kv_scale || 1;
+  if(r.split_strength!==undefined) $("splitStrength").value = Math.round(r.split_strength*100);
+  if(r.seed!==null && r.seed!==undefined){ $("seedLock").checked = true; $("seed").value = r.seed; }
+  ["cfgStyle","cfgTag","durationScale","cfgSpeaker","kvScale","splitStrength"].forEach(id=>$(id).dispatchEvent(new Event("input")));
+  renderSlots();
+  toast("設定を復元しました", true);
+}
+
+// ---------------- render & preset ----------------
+$("renderBtn").onclick = async ()=>{
+  if(!recipeReady()){ toast("パレットに声を追加してください"); return; }
+  const recipe = buildRecipe(); recipe.num_steps = 40; recipe.t_schedule = "linear";
+  setGenStatus(`<span class="spin"></span> 高品質で書き出し中...`,"busy");
+  const res = await fetch("/api/render", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({recipe, name: $("presetName").value})});
+  const data = await res.json();
+  if(data.error){ setGenStatus("エラー","err"); toast(data.error); return; }
+  playUrl(data.url);
+  setGenStatus("書き出し完了","");
+  $("saveInfo").textContent = "outputs/" + data.url.split("/").pop();
+};
+$("presetSaveBtn").onclick = async ()=>{
+  const name = $("presetName").value.trim();
+  if(!name){ toast("プリセット名を入力してください"); return; }
+  if(!recipeReady()){ toast("パレットに声を追加してください"); return; }
+  const res = await fetch("/api/presets", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({name, recipe: buildRecipe()})});
+  const data = await res.json();
+  if(data.error){ toast(data.error); return; }
+  $("saveInfo").textContent = `保存: presets/${data.artifact}`;
+  loadPresets();
+};
+async function loadPresets(){
+  try{
+    const r = await (await fetch("/api/presets")).json();
+    const sel = $("presetList");
+    sel.innerHTML = `<option value="">プリセット読込...</option>`;
+    for(const p of r.presets){
+      const o = document.createElement("option"); o.value = p.file; o.textContent = "🎨 " + p.name + (p.model ? "" : "（v4で保存）");
+      sel.appendChild(o);
+    }
+  }catch(e){}
+}
+$("presetList").onchange = async (e)=>{
+  if(!e.target.value) return;
+  const data = await (await fetch(`/api/presets/${e.target.value}`)).json();
+  if(data.recipe){
+    const r = data.recipe;
+    for(const [kind, weights] of [["blend",r.blend_weights],["timbre",r.timbre_weights],["style",r.style_weights]]){
+      state.slots[kind] = Object.keys(weights||{}).map(id=>({
+        id, name: (data.voiceNames||{})[id] || id.slice(0,6),
+        weight: Math.round(weights[id]*100)
+      }));
+    }
+    restoreRecipe(r);
+    scheduleGen();
+  }
+  e.target.value = "";
+};
+
+// ---------------- lines (セリフパターン) ----------------
+const LINE_SETS = [
+  {name:"声チェック", lines:[
+    "こんにちは。今日はとてもいい天気ですね。新しい声はどうでしょうか。",
+    "おはようございます。今日はよく晴れた、気持ちのいい朝ですね。",
+    "ありがとうございます。またよろしくお願いします。",
+    "一二三四五、六七八九十。全部で二十五個の荷物を確認しました。"]},
+  {name:"あいさつ・自己紹介", lines:[
+    "はじめまして。今日からよろしくお願いします。",
+    "お久しぶりです。お元気でしたか？私も元気です。",
+    "私の名前はリダです。声の仕事をしています。",
+    "今日は来てくれてありがとう。ゆっくりしていってね。"]},
+  {name:"感情表現", lines:[
+    "やったー！ついに完成したよ！みんな、早く見に来て！",
+    "おかえりなさい。今日も一日、お疲れさまでした。",
+    "待って。まだ話は終わってないよ。",
+    "どうして……どうしてこんなことになっちゃったんだろう。",
+    "ねえ、こっち来て。これ、まだ誰にも言ってないんだけど。",
+    "べ、別にあんたのためにやったんじゃないんだから。"]},
+  {name:"ナレーション", lines:[
+    "これは、遠い昔の小さな村のお話です。",
+    "次に、材料を中火で五分ほど炒め、香りを引き出します。",
+    "調査の結果、利用者の八割が改善を実感したと分かりました。",
+    "こうして物語は幕を閉じ、二人はそれぞれの道を歩み始めます。"]},
+  {name:"日常会話", lines:[
+    "明日の予定、もう決めた？映画と買い物、どっちがいい？",
+    "この箱の中身、当ててみて？開けてもいいかな。",
+    "ご協力ありがとうございました。またのご利用をお待ちしております。",
+    "電車は五分遅れて到着し、乗客は急ぎ足でホームへ向かいました。"]},
+  {name:"滑舌チェック", lines:[
+    "生麦生米生卵。隣の客はよく柿食う客だ。",
+    "東京特許許可局、局長、今日急遽休暇。",
+    "赤巻紙、青巻紙、黄巻紙。バスガス爆発。",
+    "春の風が桜の花びらを運び、川の水面をゆらゆらと揺らしています。"]},
+];
+let customLines = [];
+function allLineSets(){
+  return [...LINE_SETS, {name:"マイセリフ", lines: customLines, custom:true}];
+}
+function renderLineSets(){
+  const sel = $("lineSet"); const cur = sel.value;
+  sel.innerHTML = "";
+  for(const s of allLineSets()){
+    const o = document.createElement("option"); o.value = s.name; o.textContent = s.name;
+    sel.appendChild(o);
+  }
+  if(cur && allLineSets().some(s=>s.name===cur)) sel.value = cur;
+  renderLineChips();
+}
+function renderLineChips(){
+  const box = $("lineChips"); box.innerHTML = "";
+  const set = allLineSets().find(s=>s.name===$("lineSet").value) || allLineSets()[0];
+  if(!set) return;
+  set.lines.forEach((line, idx)=>{
+    const b = document.createElement("button");
+    b.className = "lchip"; b.textContent = line; b.title = line;
+    b.onclick = ()=>{ $("text").value = line; scheduleGen(); };
+    box.appendChild(b);
+    if(set.custom){
+      const d = document.createElement("button");
+      d.className = "lchip"; d.textContent = "×"; d.title = "このセリフを削除";
+      d.onclick = async ()=>{ customLines.splice(idx,1); await saveCustomLines(); renderLineSets(); };
+      box.appendChild(d);
+    }
+  });
+  if(set.custom && !set.lines.length){
+    const sp = document.createElement("span"); sp.className = "hint";
+    sp.textContent = "「＋ マイセリフに追加」で、いまのセリフを保存できます";
+    box.appendChild(sp);
+  }
+}
+$("lineSet").onchange = renderLineChips;
+async function loadLines(){
+  try{
+    const r = await (await fetch("/api/lines")).json();
+    customLines = (r.sets && r.sets[0] && r.sets[0].lines) || [];
+  }catch(e){}
+  renderLineSets();
+}
+async function saveCustomLines(){
+  try{
+    await fetch("/api/lines", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({sets:[{name:"マイセリフ", lines: customLines}]})});
+  }catch(e){}
+}
+$("lineAddBtn").onclick = async ()=>{
+  const t = $("text").value.trim();
+  if(!t){ toast("セリフが空です"); return; }
+  if(customLines.includes(t)){ toast("すでにマイセリフに入っています"); return; }
+  customLines.push(t);
+  await saveCustomLines();
+  $("lineSet").value = "マイセリフ";
+  renderLineSets();
+  toast("マイセリフに追加しました", true);
+};
+
+// ---------------- save reference ----------------
+async function saveReference(h){
+  if(!state.ready){ toast("モデルのロードが終わるまでお待ちください"); return; }
+  const name = ($("presetName").value.trim() || "voice").slice(0, 40);
+  setGenStatus(`<span class="spin"></span> リファレンス書き出し中...`, "busy");
+  try{
+    const res = await fetch("/api/save_reference", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({recipe: h.recipe, name})});
+    const data = await res.json();
+    if(data.error){ setGenStatus("エラー","err"); toast(data.error); return; }
+    setGenStatus("リファレンス保存完了","");
+    $("saveInfo").textContent = "リファレンス保存: " + data.file;
+    toast("データベースにリファレンスとして保存しました", true);
+    loadVoices(true);
+  }catch(e){ setGenStatus("通信エラー","err"); toast(String(e)); }
+}
+
+// ---------------- 音源なしで声を作る ----------------
+async function requestDesign(body){
+  const res = await fetch("/api/design_voice", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify(body)});
+  const data = await res.json();
+  if(!res.ok || data.error) throw new Error(data.error || "作成に失敗しました");
+  return data;
+}
+async function runDesign(task){
+  if(!state.ready){ toast("モデルのロードが終わるまでお待ちください"); return; }
+  const buttons = [$("defaultVoicesBtn"), $("designBtn")];
+  buttons.forEach(b=>b.disabled = true);
+  try{ await task(); }
+  catch(e){ $("designStatus").textContent = ""; toast(String(e.message || e)); }
+  buttons.forEach(b=>b.disabled = false);
+  await loadVoices(true);
+}
+$("defaultVoicesBtn").onclick = ()=> runDesign(async ()=>{
+  const list = (await (await fetch("/api/default_voices")).json()).voices;
+  const todo = list.filter(v=>!v.created);
+  if(!todo.length){ $("designStatus").textContent = "標準の声は作成済みです"; return; }
+  for(let i=0;i<todo.length;i++){
+    $("designStatus").textContent = `作成中 ${i+1}/${todo.length}: ${todo[i].id}`;
+    await requestDesign({default_id: todo[i].id});
+  }
+  $("designStatus").textContent = "作成しました。「＋」でパレットに追加できます";
+});
+$("designBtn").onclick = ()=> runDesign(async ()=>{
+  $("designStatus").textContent = "作成中...";
+  const data = await requestDesign({
+    name: $("designName").value, caption: $("designCaption").value, gender: $("designGender").value,
+  });
+  $("designStatus").textContent = `「${data.voice_name}」を作成しました`;
+});
+
+// ---------------- misc ----------------
+$("rescanBtn").onclick = ()=>loadVoices(true);
+$("blendMethod").onchange = ()=>scheduleGen();
+let toastTimer=null;
+function toast(msg, ok){
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  t.style.borderColor = ok ? "var(--good)" : "var(--bad)";
+  t.style.background = ok ? "#1f3a27" : "#3a1f27";
+  t.style.color = ok ? "#d9ffd9" : "#ffd9d9";
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.style.display="none", 4500);
+}
+
+pollStatus();
+loadVoices(true);
+setInterval(()=>loadVoices(false), 8000);
+loadPresets();
+loadLines();
+renderSlots();
+</script>
+</body>
+</html>

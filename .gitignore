@@ -1,0 +1,41 @@
+# ===== 音声・音源由来のデータは一切コミットしない =====
+*.wav
+*.flac
+*.mp3
+*.ogg
+*.m4a
+*.aiff
+*.aif
+*.opus
+# 音声から作られる中間データ(潜在・話者埋め込み・モデル重み)
+*.pt
+*.safetensors
+*.npy
+*.npz
+*.ckpt
+
+# ===== 実行時に生成されるもの =====
+cache/
+outputs/
+runtime/
+runtime_dev.log
+__pycache__/
+*.pyc
+*.log
+
+# ===== 声素材・作成物(各自のローカル資産) =====
+voices/*
+!voices/.gitkeep
+presets/*
+!presets/.gitkeep
+lines.json
+experiments/results/
+
+# ===== 環境固有・私的な設定/メモ =====
+config.json
+config.json.bak*
+*.bak
+*.bak-*
+*.bak*
+CLAUDE.md
+AGENTS.md
