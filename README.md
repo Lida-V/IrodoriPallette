@@ -129,7 +129,9 @@ v5には「演技を音声素材で指定する」入力がないため、音声
 - **話し方の指示**（`style_caption`、日本語可）
 - **全体の演技タグ**（英語。セリフの先頭に `[...]` として付く）と**全体の読み方**（`<whisper>` などで全体を囲む）
 - **セリフ途中のタグ**: 笑い・ため息・息・間の挿入、選択部分の強調／ささやき
-- 指示の効き具合（`cfg_scale_style`）、タグの効き具合（`cfg_scale_tag`）、話速（`duration_scale` の逆数）
+- **演技の量**（0〜10、既定5）: 0は指示と全体タグを使わない「演技なし」。1以上は
+  `cfg_scale_style` / `cfg_scale_tag` の強さになり、右ほど強調されます。テンポは量では変わらないので話速で調整します
+- 話速（`duration_scale` の逆数）
 - 詳細設定: 声の似せ具合（`cfg_scale_speaker`）、声質ブースト（`speaker_kv_scale`）、
   下書きモード（Sway 8ステップ）、**シード固定**（同じ設定を再現／差を聴き比べ）
 
@@ -319,7 +321,7 @@ UI が使っているHTTP APIです（`server/main.py`）。
 | `split_strength` | 声質の移し具合（0〜1.2、既定0.9） |
 | `text` / `style_caption` | 読み上げ文（タグ可） / 演技の言葉での指示 |
 | `lead_tag` / `wrap_tag` | 全体の演技タグ / 全体を囲むタグ名 |
-| `cfg_style` / `cfg_tag` / `cfg_speaker` / `speaker_kv_scale` | 指示・タグ・似せ具合・声質ブースト |
+| `act_amount` / `cfg_speaker` / `speaker_kv_scale` | 演技の量・似せ具合・声質ブースト |
 | `duration_scale` | 長さの倍率（話速の逆数） |
 | `num_steps` / `t_schedule` | サンプリングステップ数 / `linear` or `sway` |
 | `seed` | 固定シード（`null`でランダム） |

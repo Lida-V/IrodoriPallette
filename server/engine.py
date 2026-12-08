@@ -53,8 +53,7 @@ class Recipe:
     style_weights: dict[str, float] = field(default_factory=dict)  # split: 口調(キャリア)
     text: str = "こんにちは。今日はいい天気ですね。"
     style_caption: str = ""  # 演技の指示(話し方・感情)
-    cfg_style: float = 5.0
-    cfg_tag: float = 5.0  # 本文中のタグの効き具合
+    act_amount: float = 5.0  # 演技の量。0=演技なし(指示と全体タグを送らない)、1〜10=強調の強さ
     lead_tag: str = ""  # 本文の先頭に付ける演技タグ 例: [cheerful, animated]
     wrap_tag: str = ""  # 本文全体を囲むタグ名(WRAP_TAGSのいずれか)
     cfg_speaker: float = 5.0
@@ -80,8 +79,10 @@ class Recipe:
         r.style_weights = {str(k): float(v) for k, v in dict(r.style_weights).items() if float(v) > 0}
         r.num_steps = max(1, min(120, int(r.num_steps)))
         r.duration_scale = max(0.25, min(4.0, float(r.duration_scale)))
-        r.cfg_style = max(0.0, min(15.0, float(r.cfg_style)))
-        r.cfg_tag = max(0.0, min(15.0, float(r.cfg_tag)))
+        # 指示とタグが別々の効き具合だった形式のレシピは、指示側の値を引き継ぐ
+        if "act_amount" not in raw and raw.get("cfg_style") is not None:
+            r.act_amount = raw["cfg_style"]
+        r.act_amount = max(0.0, min(10.0, float(r.act_amount)))
         r.cfg_speaker = max(0.0, min(15.0, float(r.cfg_speaker)))
         if r.speaker_kv_scale is not None:
             v = float(r.speaker_kv_scale)
@@ -99,10 +100,24 @@ class Recipe:
         r.t_schedule = r.t_schedule if r.t_schedule in ("linear", "sway") else "linear"
         return r
 
+    def style_text(self) -> str:
+        """モデルに渡す演技の指示。演技の量が0なら渡さない。"""
+        return self.style_caption.strip() if self.act_amount > 0 else ""
+
     def spoken_text(self) -> str:
-        """モデルに渡す本文(演技タグを付けた形)。"""
+        """モデルに渡す本文。演技の量が0なら全体タグは付けない(本文中に書いたタグは残る)。"""
+        if self.act_amount <= 0:
+            return self.text
         text = f"{self.lead_tag}{self.text}"
         return f"<{self.wrap_tag}>{text}</{self.wrap_tag}>" if self.wrap_tag else text
+
+    def guidance_scales(self) -> dict:
+        """演技の量を指示と全体タグの強さにする。本文中のタグだけのときは既定の5のまま。"""
+        on = self.act_amount > 0
+        return {
+            "cfg_scale_style": self.act_amount if on else 5.0,
+            "cfg_scale_tag": self.act_amount if on and (self.lead_tag or self.wrap_tag) else 5.0,
+        }
 
     def canonical(self) -> dict:
         d = {k: getattr(self, k) for k in vars(self)}
@@ -559,12 +574,11 @@ class MorphEngine:
             cond = self._conditioning_for(recipe, voices_by_id, chash)
             req = SamplingRequest(
                 text=recipe.spoken_text(),
-                style_caption=recipe.style_caption.strip() or None,
+                style_caption=recipe.style_text() or None,
                 seed=recipe.seed,
                 num_steps=recipe.num_steps,
                 t_schedule_mode=recipe.t_schedule,
-                cfg_scale_style=recipe.cfg_style,
-                cfg_scale_tag=recipe.cfg_tag,
+                **recipe.guidance_scales(),
                 cfg_scale_speaker=recipe.cfg_speaker,
                 speaker_kv_scale=recipe.speaker_kv_scale,
                 duration_scale=recipe.duration_scale,
@@ -654,7 +668,7 @@ class MorphEngine:
                 f"infer.py --hf-checkpoint {self.checkpoint_source} "
                 + ("--ref-embed" if artifact.suffix == ".safetensors" else "--ref-latent")
                 + f" \"{artifact}\""
-                + (f" --style-caption \"{recipe.style_caption}\"" if recipe.style_caption else "")
+                + (f" --style-caption \"{recipe.style_text()}\"" if recipe.style_text() else "")
             ),
         }
         (preset_dir / f"{safe}.json").write_text(

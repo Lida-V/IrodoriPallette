@@ -280,17 +280,14 @@
         <div class="hint" style="margin-top:8px">セリフの途中に入れる（カーソル位置に挿入。強調は文字を選んでから）</div>
         <div class="chips" id="tagChips"></div>
         <div class="row">
-          <div class="ctl"><label>指示の効き具合</label>
-            <input type="range" id="cfgStyle" min="0" max="10" step="0.5" value="5" style="width:130px">
-            <span class="cv" id="cfgStyleV">5.0</span></div>
-          <div class="ctl"><label>タグの効き具合</label>
-            <input type="range" id="cfgTag" min="0" max="10" step="0.5" value="5" style="width:130px">
-            <span class="cv" id="cfgTagV">5.0</span></div>
+          <div class="ctl"><label>演技の量</label>
+            <input type="range" id="actAmount" min="0" max="10" step="1" value="5" style="width:220px">
+            <span class="cv" id="actAmountV">5</span></div>
           <div class="ctl"><label>話速（左=遅い／右=速い）</label>
             <input type="range" id="durationScale" min="0.6" max="1.6" step="0.05" value="1" style="width:130px">
             <span class="cv" id="durationScaleV">1.00</span></div>
         </div>
-        <div class="hint">演技が効きにくいときは、指示の効き具合を上げるか、詳細設定の「声の似せ具合」を下げてください。</div>
+        <div class="hint">左端の「なし」は指示と全体の演技タグを使いません。1以上にするとテンポがその演技に切り替わり、右ほど強調されます。効きにくいときは詳細設定の「声の似せ具合」を下げてください。</div>
       </div>
 
       <!-- advanced -->
@@ -548,6 +545,11 @@ function applyGoal(g){
   $("styleCaption").value = g.caption;
   $("leadTag").value = g.tag;
   $("wrapTag").value = g.wrap;
+  // 量が「なし」のまま演技を選んでも変わらないので、既定の量に戻す
+  if((g.caption || g.tag || g.wrap) && +$("actAmount").value === 0){
+    $("actAmount").value = 5;
+    $("actAmountV").textContent = "5";
+  }
   // 「素材の口調を借りる」を開いているときは、合う口調素材も選ぶ
   if(state.mode === "split" && g.styleKey){
     const sv = findVoiceByStyle(g.styleKey);
@@ -718,8 +720,7 @@ function bindRange(id, viewId, fmt, onchange){
   update();
 }
 bindRange("splitStrength","splitStrengthV", v=>v+"%", scheduleGen);
-bindRange("cfgStyle","cfgStyleV", v=>v.toFixed(1), scheduleGen);
-bindRange("cfgTag","cfgTagV", v=>v.toFixed(1), scheduleGen);
+bindRange("actAmount","actAmountV", v=> v === 0 ? "なし" : String(v), scheduleGen);
 bindRange("durationScale","durationScaleV", v=>v.toFixed(2), scheduleGen);
 bindRange("cfgSpeaker","cfgSpeakerV", v=>v.toFixed(1), scheduleGen);
 bindRange("kvScale","kvScaleV", v=> Math.abs(v-1)<0.001 ? "off" : v.toFixed(2), scheduleGen);
@@ -748,8 +749,7 @@ function buildRecipe(){
     style_weights: weightsOf("style"),
     text: $("text").value.trim() || "こんにちは。",
     style_caption: $("styleCaption").value.trim(),
-    cfg_style: +$("cfgStyle").value,
-    cfg_tag: +$("cfgTag").value,
+    act_amount: +$("actAmount").value,
     lead_tag: $("leadTag").value.trim(),
     wrap_tag: $("wrapTag").value,
     cfg_speaker: +$("cfgSpeaker").value,
@@ -818,7 +818,7 @@ function summarize(recipe){
   let core = recipe.mode==="blend"
     ? names(recipe.blend_weights,"blend")
     : `質[${names(recipe.timbre_weights,"timbre")}]×調[${names(recipe.style_weights,"style")}]`;
-  if(recipe.style_caption || recipe.lead_tag || recipe.wrap_tag) core += " 🎭";
+  if(recipe.act_amount > 0 && (recipe.style_caption || recipe.lead_tag || recipe.wrap_tag)) core += ` 🎭${recipe.act_amount}`;
   return core || "morph";
 }
 function pushHistory(recipe, data){
@@ -850,7 +850,7 @@ function restoreRecipe(r){
   };
   apply("blend", r.blend_weights); apply("timbre", r.timbre_weights); apply("style", r.style_weights);
   $("styleCaption").value = r.style_caption ?? r.caption ?? "";   // captionはv4版の保存形式
-  $("cfgStyle").value = r.cfg_style ?? 5; $("cfgTag").value = r.cfg_tag ?? 5;
+  $("actAmount").value = Math.round(r.act_amount ?? r.cfg_style ?? 5);
   $("leadTag").value = (r.lead_tag || "").replace(/^\[|\]$/g, "");
   $("wrapTag").value = r.wrap_tag || "";
   $("cfgSpeaker").value = r.cfg_speaker;
@@ -858,7 +858,7 @@ function restoreRecipe(r){
   $("kvScale").value = r.speaker_kv_scale || 1;
   if(r.split_strength!==undefined) $("splitStrength").value = Math.round(r.split_strength*100);
   if(r.seed!==null && r.seed!==undefined){ $("seedLock").checked = true; $("seed").value = r.seed; }
-  ["cfgStyle","cfgTag","durationScale","cfgSpeaker","kvScale","splitStrength"].forEach(id=>$(id).dispatchEvent(new Event("input")));
+  ["actAmount","durationScale","cfgSpeaker","kvScale","splitStrength"].forEach(id=>$(id).dispatchEvent(new Event("input")));
   renderSlots();
   toast("設定を復元しました", true);
 }
