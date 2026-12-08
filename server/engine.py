@@ -152,7 +152,6 @@ class MorphEngine:
         self._ckpt_tag = ""
         self._lock = threading.RLock()  # モデル/キャッシュ操作の直列化
         self._materials: dict[str, dict] = {}  # stat_key+ckpt -> {latent, tokens}
-        self.latest_seq = 0
 
     # ------------------------------------------------------------------
     # 起動
@@ -541,7 +540,7 @@ class MorphEngine:
         d["_cond"] = chash
         return hashlib.sha1(json.dumps(d, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:20]
 
-    def synthesize(self, recipe: Recipe, voices_by_id: dict, *, seq: int = 0, final: bool = False) -> dict:
+    def synthesize(self, recipe: Recipe, voices_by_id: dict) -> dict:
         self.require_ready()
         import secrets
 
@@ -569,8 +568,6 @@ class MorphEngine:
             return meta
 
         with self._lock:
-            if not final and seq and seq < self.latest_seq:
-                return {"stale": True}
             cond = self._conditioning_for(recipe, voices_by_id, chash)
             req = SamplingRequest(
                 text=recipe.spoken_text(),

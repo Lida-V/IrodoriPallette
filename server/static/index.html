@@ -351,7 +351,6 @@ const state = {
   blendMethod: "state_lerp",
   slots: { blend: [], timbre: [], style: [] },   // {id,name,weight}
   ready: false,
-  seq: 0,
   history: [],
   voices: [],
   meta: new Map(),       // voice_id -> {purpose, styleKey, base, types}
@@ -772,27 +771,26 @@ let debounceTimer = null, inFlight = false, queued = false;
 function scheduleGen(delay=450){
   if(!$("autoGen").checked) return;
   clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(()=>generate(false), delay);
+  debounceTimer = setTimeout(generate, delay);
 }
-$("genBtn").onclick = ()=>generate(false);
+$("genBtn").onclick = ()=>generate();
 
-async function generate(final){
+// 依頼は常に1件ずつ送る。生成中の操作は、終わった後に最新の設定でもう一度生成する
+async function generate(){
   if(!state.ready){ toast("モデルのロードが終わるまでお待ちください"); return; }
   if(!recipeReady()){ setGenStatus("パレットに声を追加してください",""); return; }
   if(inFlight){ queued = true; return; }
   inFlight = true;
-  const seq = ++state.seq;
   const recipe = buildRecipe();
   setGenStatus(`<span class="spin"></span> 生成中...`, "busy");
   try{
     const t0 = performance.now();
     const res = await fetch("/api/synthesize", {
       method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({recipe, seq, final})
+      body: JSON.stringify({recipe})
     });
     const data = await res.json();
-    if(data.stale){ /* 古いリクエスト: 無視 */ }
-    else if(data.error){ setGenStatus("エラー","err"); toast(data.error); }
+    if(data.error){ setGenStatus("エラー","err"); toast(data.error); }
     else{
       const ms = Math.round(performance.now()-t0);
       state.generatedOnce = true;
@@ -803,7 +801,7 @@ async function generate(final){
     }
   }catch(e){ setGenStatus("通信エラー","err"); toast(String(e)); }
   inFlight = false;
-  if(queued){ queued = false; generate(false); }
+  if(queued){ queued = false; generate(); }
 }
 function setGenStatus(html, cls){ const el=$("genStatus"); el.innerHTML=html; el.className=cls||""; }
 function playUrl(url){

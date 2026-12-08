@@ -180,8 +180,8 @@ v5には「演技を音声素材で指定する」入力がないため、音声
 ```
 
 - Irodori-TTS の仮想環境で動く単一プロセス。モデルは起動時に1回ロードしてウォームアップし、常駐します
-- 推論は `threading.RLock` で直列化（GPUは1リクエストずつ）。UIは `seq` を付けて送り、
-  後から来た操作がある場合は古いリクエストを破棄します
+- 推論は `threading.RLock` で直列化（GPUは1リクエストずつ）。UIは1件ずつ送り、
+  生成中に操作があった場合は、終わった後に最新の設定でもう一度生成します
 
 ### Irodori-TTS の声の条件付け
 
@@ -305,7 +305,7 @@ UI が使っているHTTP APIです（`server/main.py`）。
 | POST | `/api/design_voice` | 説明文（または標準の声のID）から声素材を作成 |
 | GET | `/api/voices?force=1` | 素材一覧（id・名前・グループ・秒数・性別・タイプ） |
 | GET | `/api/voices/{id}/audio` | 素材の試聴 |
-| POST | `/api/synthesize` | レシピから生成（`seq`付き。キャッシュヒットは即返却） |
+| POST | `/api/synthesize` | レシピから生成（キャッシュヒットは即返却） |
 | POST | `/api/render` | 40ステップで書き出し（`outputs/`） |
 | POST | `/api/save_reference` | 高品質で書き出し、`referenceDir` にリファレンスとして保存 |
 | GET/POST | `/api/presets`, GET `/api/presets/{file}` | プリセットの一覧・保存・取得 |

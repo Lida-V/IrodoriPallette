@@ -164,19 +164,13 @@ def api_upload_voice(
 
 class SynthBody(BaseModel):
     recipe: dict
-    seq: int = 0
-    final: bool = False
 
 
 @app.post("/api/synthesize")
 def api_synthesize(body: SynthBody):
     recipe = Recipe.from_dict(body.recipe)
-    engine.latest_seq = max(engine.latest_seq, body.seq)
     try:
-        result = engine.synthesize(
-            recipe, voices_by_id(), seq=body.seq, final=body.final
-        )
-        return result
+        return engine.synthesize(recipe, voices_by_id())
     except EngineError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     except Exception as exc:  # noqa: BLE001
@@ -197,7 +191,7 @@ def api_render(body: RenderBody):
     recipe.num_steps = max(recipe.num_steps, 40)
     recipe.t_schedule = "linear"
     try:
-        result = engine.synthesize(recipe, voices_by_id(), final=True)
+        result = engine.synthesize(recipe, voices_by_id())
         if "error" in result:
             return JSONResponse(result, status_code=500)
         import re
@@ -256,7 +250,7 @@ def api_save_reference(body: SaveRefBody):
     recipe.num_steps = max(recipe.num_steps, 40)
     recipe.t_schedule = "linear"
     try:
-        result = engine.synthesize(recipe, voices_by_id(), final=True)
+        result = engine.synthesize(recipe, voices_by_id())
         if "error" in result:
             return JSONResponse(result, status_code=500)
         safe = re.sub(r"[^\w\-ぁ-んァ-ヶ一-龠ー]", "_", body.name.strip()).strip("_") or "voice"
