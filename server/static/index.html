@@ -63,10 +63,6 @@
   /* ---- workspace ---- */
   #work{display:flex;flex-direction:column;min-height:0;min-width:0}
   #panels{overflow-y:auto;flex:1;padding:14px 18px}
-  .tabs{display:flex;gap:6px;margin-bottom:12px;align-items:center;flex-wrap:wrap}
-  .tabs button{border-radius:999px;padding:6px 16px}
-  .tabs button.on{background:var(--accent);border-color:var(--accent);color:#1c130f;font-weight:700}
-  .tabs .tabhint{color:var(--sub);font-size:12px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
         padding:12px 14px;margin-bottom:12px}
   .card h3{margin:0 0 10px;font-size:13px;color:var(--sub);letter-spacing:.5px;
@@ -77,6 +73,7 @@
   .goal{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
         padding:9px 11px;cursor:pointer;text-align:left}
   .goal:hover{border-color:var(--accent)}
+  .goal.on{border-color:var(--accent);background:#3a2a26}
   .goal .t{font-weight:700;font-size:13.5px}
   .goal .d{color:var(--sub);font-size:11.5px;margin-top:3px;line-height:1.45}
   /* ---- slots ---- */
@@ -98,8 +95,6 @@
   .xfade .side.right{text-align:right}
   .xfade input{flex:1;accent-color:var(--accent2)}
   .hint{color:var(--sub);font-size:12px;margin-top:6px;line-height:1.55}
-  .summary-line{background:var(--bg2);border:1px solid var(--line);border-radius:8px;
-                padding:8px 10px;font-size:13px;margin-top:8px}
   .empty{color:var(--sub);padding:10px;text-align:center;border:1px dashed var(--line);border-radius:10px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
   .chips button{border-radius:999px;font-size:12px;padding:4px 10px}
@@ -187,8 +182,8 @@
     <input type="text" id="libSearch" placeholder="🔍 素材名で検索">
     <div class="filters" id="purposeFilters">
       <button class="fchip on" data-pf="all">すべて</button>
-      <button class="fchip" data-pf="timbre">声質用</button>
-      <button class="fchip" data-pf="style">口調用</button>
+      <button class="fchip" data-pf="timbre">ふつうの声</button>
+      <button class="fchip" data-pf="style">感情・話し方</button>
       <button class="fchip" data-pf="other">その他</button>
     </div>
     <div class="filters" id="genderFilters">
@@ -206,13 +201,7 @@
   <!-- ================= workspace ================= -->
   <section id="work">
     <div id="panels">
-      <div class="tabs">
-        <button id="tabBlend" class="on">🪄 声を作る（ブレンド）</button>
-        <button id="tabSplit">🧪 素材の口調を借りる（実験的）</button>
-        <span class="tabhint" id="tabHint">声そのものを混ぜて、新しい声を作ります</span>
-      </div>
-
-      <!-- blend mode -->
+      <!-- palette -->
       <div id="blendPanel" class="card">
         <h3>パレット — 混ぜる声
           <span class="spacer ctl">
@@ -233,35 +222,14 @@
         </div>
       </div>
 
-      <!-- split mode -->
-      <div id="splitPanel" class="card" style="display:none">
-        <h3>🎨 声質パレット(声の質感・音色)
-          <span class="spacer"><button class="small" id="clearTimbre">クリア</button></span>
-        </h3>
-        <div id="timbreSlots"></div>
-        <div class="mixbar" id="mixbar-timbre"></div>
-        <div style="height:10px"></div>
-        <h3>💬 口調パレット(話し方・間・抑揚のクセ)
-          <span class="spacer"><button class="small" id="clearStyle">クリア</button></span>
-        </h3>
-        <div id="styleSlots"></div>
-        <div class="mixbar" id="mixbar-style"></div>
-        <div class="summary-line" id="splitSummary">声質と口調を選ぶと、どんな声になるかここに表示されます。</div>
-        <div class="row" style="margin-top:10px">
-          <div class="ctl"><label>声質の移し具合</label>
-            <input type="range" id="splitStrength" min="0" max="120" step="5" value="90" style="width:180px">
-            <span class="cv" id="splitStrengthV">90%</span></div>
-        </div>
-        <div class="hint">
-          口調パレットの音声を加工して、声質パレット側の音域と音色へ寄せた参照を作ります。
-          <b>実験的な機能</b>で、話し方が移らない素材もあります。感情や話し方を確実に変えたいときは、下の「演技」を使ってください。
-        </div>
-      </div>
-
       <!-- acting -->
       <div class="card">
         <h3>🎭 演技（話し方・感情）<span style="font-weight:400">声はそのままで、読み方だけ変えます</span></h3>
         <div class="goal-grid" id="goalGrid"></div>
+        <div class="row" style="margin-top:10px">
+          <div class="ctl" id="levelRow"><label>演技の強さ</label></div>
+          <span class="hint" id="levelHint" style="margin:0"></span>
+        </div>
         <div class="hint" style="margin:10px 0 4px">話し方の指示（自由に書けます）</div>
         <textarea id="styleCaption" rows="2" placeholder="例: 落ち着いた声で、ゆっくりと自然に読み上げる。"></textarea>
         <div class="row" style="margin-top:8px">
@@ -280,14 +248,11 @@
         <div class="hint" style="margin-top:8px">セリフの途中に入れる（カーソル位置に挿入。強調は文字を選んでから）</div>
         <div class="chips" id="tagChips"></div>
         <div class="row">
-          <div class="ctl"><label>演技の量</label>
-            <input type="range" id="actAmount" min="0" max="10" step="1" value="5" style="width:220px">
-            <span class="cv" id="actAmountV">5</span></div>
           <div class="ctl"><label>話速（左=遅い／右=速い）</label>
             <input type="range" id="durationScale" min="0.6" max="1.6" step="0.05" value="1" style="width:130px">
             <span class="cv" id="durationScaleV">1.00</span></div>
         </div>
-        <div class="hint">左端の「なし」は指示と全体の演技タグを使いません。1以上にするとテンポがその演技に切り替わり、右ほど強調されます。効きにくいときは詳細設定の「声の似せ具合」を下げてください。</div>
+        <div class="hint">演技の強さは、上の指示文とタグを段階ごとに差し替えます。「強め」は声の高さまで変わることがあります。効きにくいときは詳細設定の「声の似せ具合」を下げてください。</div>
       </div>
 
       <!-- advanced -->
@@ -347,13 +312,13 @@ const $ = (id)=>document.getElementById(id);
 const SLOT_COLORS = ["#ff7a59","#5ac8fa","#ffd60a","#4cd964","#c792ea","#f78fb3","#7ed6df"];
 
 const state = {
-  mode: "blend",
   blendMethod: "state_lerp",
-  slots: { blend: [], timbre: [], style: [] },   // {id,name,weight}
+  slots: [],             // パレット: {id,name,weight}
+  level: 1,              // 演技の強さ(0=控えめ 1=ふつう 2=強め)
   ready: false,
   history: [],
   voices: [],
-  meta: new Map(),       // voice_id -> {purpose, styleKey, base, types}
+  meta: new Map(),       // voice_id -> {purpose, base, types}
   filterPurpose: "all",
   filterGender: "all",
   filterType: "all",
@@ -371,13 +336,9 @@ function parseVoice(v){
   const name = v.name;
   const m = name.match(/[_＿]([^_＿]+)$/);
   const suffix = m ? m[1] : "";
-  let purpose = "other", styleKey = "";
+  let purpose = "other";
   if(/声質/.test(suffix)) purpose = "timbre";
-  else {
-    const hit = STYLE_KEYS.find(s=>suffix.includes(s));
-    if(hit){ purpose = "style"; styleKey = hit; }
-  }
-  if(purpose === "other" && /ささやき|whisper/i.test(name)){ purpose = "style"; styleKey = "ささやき"; }
+  else if(STYLE_KEYS.some(s=>suffix.includes(s)) || /ささやき|whisper/i.test(name)) purpose = "style";
   const base = m ? name.slice(0, m.index) : name;
   // 性別・タイプは annotation.json 由来のAPI情報を優先し、無ければ名前から推定する
   let gender = v.gender || "";
@@ -390,11 +351,11 @@ function parseVoice(v){
     if(types.some(t=>["少女","女性","若い女性","大人の女性","お姉さん","子供"].includes(t))) gender = "女性";
     else if(types.some(t=>["少年","青年","男性","大人の男性"].includes(t))) gender = "男性";
   }
-  return { purpose, styleKey, base, types, gender };
+  return { purpose, base, types, gender };
 }
 function purposeLabel(meta){
-  if(meta.purpose === "timbre") return "声質用";
-  if(meta.purpose === "style") return "口調用";
+  if(meta.purpose === "timbre") return "ふつうの声";
+  if(meta.purpose === "style") return "感情・話し方";
   return "";
 }
 
@@ -424,9 +385,7 @@ async function loadVoices(force=false){
     renderLibrary();
     if(!r.voices.length) $("designBox").open = true;
     // 既存スロットの掃除(削除された素材を除く)
-    for(const kind of ["blend","timbre","style"]){
-      state.slots[kind] = state.slots[kind].filter(s=>state.voices.some(v=>v.id===s.id));
-    }
+    state.slots = state.slots.filter(s=>state.voices.some(v=>v.id===s.id));
     renderSlots();
   }catch(e){ /* offline中は無視 */ }
 }
@@ -472,20 +431,10 @@ function renderLibrary(){
       <div class="nm"><div class="n">${esc(v.name)}</div>
         <div class="m">${tags}${v.seconds ? v.seconds.toFixed(1)+"秒" : ""}${v.files>1 ? " · "+v.files+"クリップ" : ""}${v.error?" ⚠":""}</div></div>`;
     card.children[0].onclick = ()=>{ state.auditioner.src = `/api/voices/${v.id}/audio`; state.auditioner.play(); };
-    if(state.mode === "blend"){
-      const b = document.createElement("button");
-      b.className = "small"; b.textContent = "＋"; b.title = "パレットに追加";
-      b.onclick = ()=> addToPalette(v, "blend");
-      card.appendChild(b);
-    } else {
-      const b1 = document.createElement("button");
-      b1.className = "small"; b1.textContent = "声質＋"; b1.title = "声質パレットに追加";
-      b1.onclick = ()=> addToPalette(v, "timbre");
-      const b2 = document.createElement("button");
-      b2.className = "small"; b2.textContent = "口調＋"; b2.title = "口調パレットに追加";
-      b2.onclick = ()=> addToPalette(v, "style");
-      card.appendChild(b1); card.appendChild(b2);
-    }
+    const b = document.createElement("button");
+    b.className = "small"; b.textContent = "＋"; b.title = "パレットに追加";
+    b.onclick = ()=> addToPalette(v);
+    card.appendChild(b);
     box.appendChild(card);
   }
   if(!state.voices.length) box.innerHTML = `<div class="empty">素材がまだありません。<br>上の「📂 自分の音声を追加」か<br>「✨ 音源なしで声を作る」から始めてください。</div>`;
@@ -507,25 +456,52 @@ document.querySelectorAll("#genderFilters .fchip").forEach(b=>{
 });
 $("libSearch").addEventListener("input", ()=>{ state.filterText = $("libSearch").value; renderLibrary(); });
 
-function addToPalette(v, kind){
-  const arr = state.slots[kind];
-  if(arr.some(s=>s.id===v.id)){ toast(`「${v.name}」は既に${kind==="timbre"?"声質":kind==="style"?"口調":"パレット"}に入っています`, true); return; }
+function addToPalette(v){
+  const arr = state.slots;
+  if(arr.some(s=>s.id===v.id)){ toast(`「${v.name}」は既にパレットに入っています`, true); return; }
   if(arr.length >= 6){ toast("スロットは最大6声までです"); return; }
   arr.push({id:v.id, name:v.name, weight: arr.length===0 ? 100 : 50});
   renderSlots(); scheduleGen();
 }
 
 // ---------------- 演技プリセット ----------------
+// levels は [控えめ, ふつう, 強め] の [指示文, 演技タグ, 全体の読み方]。
+// 強さはモデルの数値(cfg)ではほとんど変わらないため、言い回しで切り替える。
+const LEVEL_NAMES = ["控えめ","ふつう","強め"];
 const GOALS = [
-  {label:"😐 指定なし", desc:"素材の声のまま読む", caption:"", tag:"", wrap:"", styleKey:""},
-  {label:"⚡ 元気", desc:"明るくはきはき", caption:"明るく元気な話し方。テンポは速めで、抑揚を大きく弾むように話す。", tag:"cheerful, animated", wrap:"", styleKey:"元気"},
-  {label:"🌸 落ち着き", desc:"ゆったり優しく", caption:"落ち着いた優しい話し方で、ゆっくりと自然に話す。", tag:"calm, gentle", wrap:"", styleKey:"落ち着"},
-  {label:"🤫 ささやき", desc:"そっと小声で", caption:"ささやくような小さな声で、そっと話す。", tag:"hushed, breathy", wrap:"whisper", styleKey:"ささやき"},
-  {label:"😢 悲しげ", desc:"しんみりと", caption:"沈んだ悲しげな話し方。ゆっくりと静かに、消え入るように話す。", tag:"sad, subdued", wrap:"", styleKey:"悲し"},
-  {label:"😠 怒り", desc:"強い口調で", caption:"怒っている強い口調で、鋭く言い切るように話す。", tag:"angry", wrap:"forceful", styleKey:"怒り"},
-  {label:"📖 ナレーション", desc:"聞き取りやすく", caption:"落ち着いたナレーション。一定のペースで、明瞭に丁寧に読み上げる。", tag:"calm, measured narration", wrap:"", styleKey:"ナレーション"},
-  {label:"🎀 かわいく", desc:"甘えるように", caption:"かわいらしく、甘えるように弾んだ調子で話す。", tag:"playful, sweet", wrap:"", styleKey:"かわい"},
-  {label:"💋 色っぽく", desc:"甘くゆったり", caption:"色っぽく甘い雰囲気で、ゆったりと息を混ぜて話す。", tag:"breathy, sultry", wrap:"soft", styleKey:"色っぽい"},
+  {label:"😐 指定なし", name:"指定なし", desc:"素材の声のまま読む", levels:null},
+  {label:"⚡ 元気", name:"元気", desc:"明るくはきはき", levels:[
+    ["少しだけ明るい話し方で話す。", "slightly cheerful", ""],
+    ["明るく元気な話し方。テンポは速めで、抑揚を大きく弾むように話す。", "cheerful, animated", ""],
+    ["大はしゃぎで、叫ぶように興奮して、ものすごく早口で話す。", "extremely excited, shouting", ""]]},
+  {label:"🌸 落ち着き", name:"落ち着き", desc:"ゆったり優しく", levels:[
+    ["少し落ち着いた話し方で話す。", "slightly calm", ""],
+    ["落ち着いた優しい話し方で、ゆっくりと自然に話す。", "calm, gentle", ""],
+    ["とてもゆっくりと、深く穏やかに、包み込むように優しく話す。", "very slow, soothing, tender", "slow"]]},
+  {label:"🤫 ささやき", name:"ささやき", desc:"そっと小声で", levels:[
+    ["少し声をひそめて話す。", "quiet, soft voice", "soft"],
+    ["ささやくような小さな声で、そっと話す。", "hushed, breathy", "whisper"],
+    ["耳元で、息だけのかすかな声でひそひそとささやく。", "barely audible breathy whisper", "whisper"]]},
+  {label:"😢 悲しげ", name:"悲しげ", desc:"しんみりと", levels:[
+    ["少し元気のない話し方で話す。", "slightly sad", ""],
+    ["沈んだ悲しげな話し方。ゆっくりと静かに、消え入るように話す。", "sad, subdued", ""],
+    ["泣きじゃくりながら、声を震わせ、途切れ途切れに話す。", "sobbing, crying, trembling", ""]]},
+  {label:"😠 怒り", name:"怒り", desc:"強い口調で", levels:[
+    ["少し不機嫌そうに話す。", "slightly annoyed", ""],
+    ["怒っている強い口調で、鋭く言い切るように話す。", "angry", "forceful"],
+    ["激怒して、怒鳴りつけるように激しく叫んで話す。", "furious, yelling", "forceful"]]},
+  {label:"📖 ナレーション", name:"ナレーション", desc:"聞き取りやすく", levels:[
+    ["丁寧に読み上げる。", "clear reading", ""],
+    ["落ち着いたナレーション。一定のペースで、明瞭に丁寧に読み上げる。", "calm, measured narration", ""],
+    ["重厚なドキュメンタリーのナレーション。ゆっくりと間を取り、一語ずつ明瞭に読み上げる。", "solemn documentary narration", "slow"]]},
+  {label:"🎀 かわいく", name:"かわいく", desc:"甘えるように", levels:[
+    ["少しかわいらしく話す。", "slightly sweet", ""],
+    ["かわいらしく、甘えるように弾んだ調子で話す。", "playful, sweet", ""],
+    ["思いきり甘えて、とろけるような高い声でおねだりするように話す。", "extremely cutesy, pleading", ""]]},
+  {label:"💋 色っぽく", name:"色っぽく", desc:"甘くゆったり", levels:[
+    ["少し大人っぽく、落ち着いた甘さで話す。", "slightly sultry", ""],
+    ["色っぽく甘い雰囲気で、ゆったりと息を混ぜて話す。", "breathy, sultry", "soft"],
+    ["吐息をたっぷり混ぜて、ねっとりと誘うようにゆっくり話す。", "very breathy, seductive, slow", "soft"]]},
 ];
 for(const g of GOALS){
   const b = document.createElement("button");
@@ -534,30 +510,44 @@ for(const g of GOALS){
   b.onclick = ()=> applyGoal(g);
   $("goalGrid").appendChild(b);
 }
-function findVoiceByStyle(styleKey){
-  return state.voices.find(v=>{
-    const meta = state.meta.get(v.id);
-    return meta && meta.purpose === "style" && (meta.styleKey.includes(styleKey) || styleKey.includes(meta.styleKey) || v.name.includes(styleKey));
+LEVEL_NAMES.forEach((label, i)=>{
+  const b = document.createElement("button");
+  b.className = "fchip"; b.textContent = label;
+  b.onclick = ()=>{
+    const hit = matchGoal();
+    if(!hit || !hit.goal.levels) return;
+    state.level = i;
+    applyGoal(hit.goal);
+  };
+  $("levelRow").appendChild(b);
+});
+// 入力欄の中身がどの演技のどの強さと一致するか。手で書き換えた場合は null
+function matchGoal(values){
+  const now = values || [$("styleCaption").value.trim(), $("leadTag").value.trim(), $("wrapTag").value];
+  if(now.every(x=>!x)) return {goal: GOALS[0], level: null};
+  for(const goal of GOALS){
+    const level = (goal.levels || []).findIndex(l=> l.every((x,i)=>x===now[i]));
+    if(level >= 0) return {goal, level};
+  }
+  return null;
+}
+function syncGoal(){
+  const hit = matchGoal();
+  const leveled = !!(hit && hit.goal.levels);
+  if(leveled) state.level = hit.level;
+  [...$("goalGrid").children].forEach((el, i)=> el.classList.toggle("on", !!hit && hit.goal===GOALS[i]));
+  $("levelRow").querySelectorAll("button").forEach((el, i)=>{
+    el.disabled = !leveled;
+    el.classList.toggle("on", leveled && i===state.level);
   });
+  $("levelHint").textContent = leveled ? "" : hit ? "上の演技を選ぶと、強さを切り替えられます" : "指示を書き換えたので、強さの切り替えは使えません";
 }
 function applyGoal(g){
-  $("styleCaption").value = g.caption;
-  $("leadTag").value = g.tag;
-  $("wrapTag").value = g.wrap;
-  // 量が「なし」のまま演技を選んでも変わらないので、既定の量に戻す
-  if((g.caption || g.tag || g.wrap) && +$("actAmount").value === 0){
-    $("actAmount").value = 5;
-    $("actAmountV").textContent = "5";
-  }
-  // 「素材の口調を借りる」を開いているときは、合う口調素材も選ぶ
-  if(state.mode === "split" && g.styleKey){
-    const sv = findVoiceByStyle(g.styleKey);
-    if(sv){
-      state.slots.style = [{id:sv.id, name:sv.name, weight:100}];
-      toast(`口調に「${sv.name}」をセットしました`, true);
-      renderSlots();
-    }
-  }
+  const [caption, tag, wrap] = g.levels ? g.levels[state.level] : ["","",""];
+  $("styleCaption").value = caption;
+  $("leadTag").value = tag;
+  $("wrapTag").value = wrap;
+  syncGoal();
   scheduleGen();
 }
 
@@ -583,42 +573,37 @@ for(const [label, tag] of INLINE_TAGS){
 }
 
 // ---------------- slots ----------------
-function sharesOf(kind){
-  const arr = state.slots[kind];
-  const total = arr.reduce((a,s)=>a+(s.weight>0?s.weight:0), 0);
+function sharesOf(){
+  const total = state.slots.reduce((a,s)=>a+(s.weight>0?s.weight:0), 0);
   const map = new Map();
-  for(const s of arr) map.set(s, total>0 && s.weight>0 ? s.weight/total : 0);
+  for(const s of state.slots) map.set(s, total>0 && s.weight>0 ? s.weight/total : 0);
   return map;
 }
-function updateMixDisplays(kind){
-  const shares = sharesOf(kind);
-  const arr = state.slots[kind];
-  const boxId = {blend:"blendSlots", timbre:"timbreSlots", style:"styleSlots"}[kind];
-  const rows = $(boxId).querySelectorAll(".slot");
-  rows.forEach((row, i)=>{
+function updateMixDisplays(){
+  const shares = sharesOf();
+  const arr = state.slots;
+  $("blendSlots").querySelectorAll(".slot").forEach((row, i)=>{
     const s = arr[i]; if(!s) return;
     const val = row.querySelector(".val");
     if(s.weight <= 0) val.innerHTML = `<small>除外</small>`;
     else val.innerHTML = `${Math.round(shares.get(s)*100)}<small>%</small>`;
   });
-  const bar = $("mixbar-" + kind);
-  if(bar){
-    bar.innerHTML = "";
-    arr.forEach((s, i)=>{
-      const sh = shares.get(s) || 0;
-      if(sh <= 0) return;
-      const seg = document.createElement("div");
-      seg.className = "seg";
-      seg.style.width = (sh*100) + "%";
-      seg.style.background = SLOT_COLORS[i%SLOT_COLORS.length];
-      const pct = Math.round(sh*100);
-      seg.textContent = sh > 0.14 ? `${s.name} ${pct}%` : (sh > 0.07 ? `${pct}%` : "");
-      seg.title = `${s.name} ${pct}%`;
-      bar.appendChild(seg);
-    });
-  }
+  const bar = $("mixbar-blend");
+  bar.innerHTML = "";
+  arr.forEach((s, i)=>{
+    const sh = shares.get(s) || 0;
+    if(sh <= 0) return;
+    const seg = document.createElement("div");
+    seg.className = "seg";
+    seg.style.width = (sh*100) + "%";
+    seg.style.background = SLOT_COLORS[i%SLOT_COLORS.length];
+    const pct = Math.round(sh*100);
+    seg.textContent = sh > 0.14 ? `${s.name} ${pct}%` : (sh > 0.07 ? `${pct}%` : "");
+    seg.title = `${s.name} ${pct}%`;
+    bar.appendChild(seg);
+  });
 }
-function slotRow(kind, s, idx){
+function slotRow(s, idx){
   const div = document.createElement("div"); div.className="slot";
   div.innerHTML = `
     <span class="sw" style="background:${SLOT_COLORS[idx%SLOT_COLORS.length]}"></span>
@@ -627,45 +612,32 @@ function slotRow(kind, s, idx){
     <span class="val"></span>
     <button class="small" title="外す">✕</button>`;
   const range = div.children[2];
-  range.oninput = ()=>{ s.weight = +range.value; updateMixDisplays(kind); syncXfade(); scheduleGen(); };
-  div.children[4].onclick = ()=>{ state.slots[kind] = state.slots[kind].filter(x=>x!==s); renderSlots(); scheduleGen(); };
+  range.oninput = ()=>{ s.weight = +range.value; updateMixDisplays(); renderXfade(); scheduleGen(); };
+  div.children[4].onclick = ()=>{ state.slots = state.slots.filter(x=>x!==s); renderSlots(); scheduleGen(); };
   return div;
 }
 function updateSteps(){
-  const anySlot = ["blend","timbre","style"].some(k=>state.slots[k].length);
+  const anySlot = state.slots.length > 0;
   $("step1").className = "step" + (anySlot ? " done" : " on");
   $("step2").className = "step" + (state.generatedOnce ? " done" : anySlot ? " on" : "");
   $("step3").className = "step" + (state.generatedOnce ? " on" : "");
 }
-function updateSplitSummary(){
-  const el = $("splitSummary");
-  const t = state.slots.timbre.map(s=>s.name).join("＋");
-  const s = state.slots.style.map(s=>s.name).join("＋");
-  if(t && s) el.textContent = `💬「${s}」の話し方で、🎨「${t}」の声で読みます。`;
-  else if(s) el.textContent = `💬「${s}」の話し方を使います。声質パレットにも声を選ぶと、声そのものも移せます。`;
-  else if(t) el.textContent = `🎨「${t}」の声を使います。口調パレットにも声を選ぶと、その話し方になります。`;
-  else el.textContent = "声質と口調を選ぶと、どんな声になるかここに表示されます。";
-}
 function renderSlots(){
-  for(const [kind, boxId] of [["blend","blendSlots"],["timbre","timbreSlots"],["style","styleSlots"]]){
-    const box = $(boxId); box.innerHTML = "";
-    const arr = state.slots[kind];
-    if(!arr.length){
-      box.innerHTML = `<div class="empty">← 左の素材から追加してください</div>`;
-      const bar = $("mixbar-" + kind); if(bar) bar.innerHTML = "";
-      continue;
-    }
-    arr.forEach((s,i)=> box.appendChild(slotRow(kind,s,i)));
-    updateMixDisplays(kind);
+  const box = $("blendSlots"); box.innerHTML = "";
+  if(!state.slots.length){
+    box.innerHTML = `<div class="empty">← 左の素材から追加してください</div>`;
+    $("mixbar-blend").innerHTML = "";
+  } else {
+    state.slots.forEach((s,i)=> box.appendChild(slotRow(s,i)));
+    updateMixDisplays();
   }
   renderXfade();
-  updateSplitSummary();
   updateSteps();
 }
 function renderXfade(){
   const wrap = $("xfadeWrap"); wrap.innerHTML = "";
-  const arr = state.slots.blend;
-  if(state.mode!=="blend" || arr.length!==2) return;
+  const arr = state.slots;
+  if(arr.length!==2) return;
   const div = document.createElement("div"); div.className="xfade";
   const ratio = Math.round(100 * arr[1].weight / Math.max(1, arr[0].weight + arr[1].weight));
   div.innerHTML = `
@@ -681,35 +653,12 @@ function renderXfade(){
     arr[0].weight = 100 - r; arr[1].weight = r;
     const rows = $("blendSlots").querySelectorAll(".slot input[type=range]");
     rows.forEach((el, i)=>{ if(arr[i]) el.value = arr[i].weight; });
-    updateMixDisplays("blend");
+    updateMixDisplays();
     scheduleGen();
   };
   wrap.appendChild(div);
 }
-function syncXfade(){ renderXfade(); }
-$("clearBlend").onclick = ()=>{ state.slots.blend = []; renderSlots(); scheduleGen(); };
-$("clearTimbre").onclick = ()=>{ state.slots.timbre = []; renderSlots(); scheduleGen(); };
-$("clearStyle").onclick = ()=>{ state.slots.style = []; renderSlots(); scheduleGen(); };
-
-// ---------------- tabs ----------------
-$("tabBlend").onclick = ()=> setMode("blend");
-$("tabSplit").onclick = ()=> setMode("split");
-function setMode(m){
-  state.mode = m;
-  $("tabBlend").classList.toggle("on", m==="blend");
-  $("tabSplit").classList.toggle("on", m==="split");
-  $("blendPanel").style.display = m==="blend" ? "" : "none";
-  $("splitPanel").style.display = m==="split" ? "" : "none";
-  $("tabHint").textContent = m==="blend"
-    ? "声そのものを混ぜて、新しい声を作ります"
-    : "音声素材の話し方を借りて、別の声質と組み合わせます";
-  if(m==="split" && !state.slots.timbre.length && !state.slots.style.length && state.slots.blend.length){
-    state.slots.timbre = state.slots.blend.map(s=>({...s}));
-    state.slots.style = state.slots.blend.map(s=>({...s}));
-  }
-  renderLibrary();
-  renderSlots(); scheduleGen();
-}
+$("clearBlend").onclick = ()=>{ state.slots = []; renderSlots(); scheduleGen(); };
 
 // ---------------- controls ----------------
 function bindRange(id, viewId, fmt, onchange){
@@ -718,14 +667,12 @@ function bindRange(id, viewId, fmt, onchange){
   el.oninput = ()=>{ update(); onchange && onchange(); };
   update();
 }
-bindRange("splitStrength","splitStrengthV", v=>v+"%", scheduleGen);
-bindRange("actAmount","actAmountV", v=> v === 0 ? "なし" : String(v), scheduleGen);
 bindRange("durationScale","durationScaleV", v=>v.toFixed(2), scheduleGen);
 bindRange("cfgSpeaker","cfgSpeakerV", v=>v.toFixed(1), scheduleGen);
 bindRange("kvScale","kvScaleV", v=> Math.abs(v-1)<0.001 ? "off" : v.toFixed(2), scheduleGen);
-$("styleCaption").addEventListener("input", ()=>scheduleGen(900));
-$("leadTag").addEventListener("input", ()=>scheduleGen(900));
-$("wrapTag").onchange = ()=>scheduleGen();
+$("styleCaption").addEventListener("input", ()=>{ syncGoal(); scheduleGen(900); });
+$("leadTag").addEventListener("input", ()=>{ syncGoal(); scheduleGen(900); });
+$("wrapTag").onchange = ()=>{ syncGoal(); scheduleGen(); };
 $("text").addEventListener("input", ()=>scheduleGen(900));
 $("fastPreview").onchange = ()=>scheduleGen();
 $("seedLock").onchange = ()=>scheduleGen();
@@ -733,22 +680,18 @@ $("seed").onchange = ()=>scheduleGen();
 $("seedDice").onclick = ()=>{ $("seed").value = Math.floor(Math.random()*1e9); $("seedLock").checked = true; scheduleGen(); };
 
 // ---------------- recipe ----------------
-function weightsOf(kind){
+function slotWeights(){
   const o = {};
-  for(const s of state.slots[kind]) if(s.weight>0) o[s.id] = s.weight/100;
+  for(const s of state.slots) if(s.weight>0) o[s.id] = s.weight/100;
   return o;
 }
 function buildRecipe(){
   const fast = $("fastPreview").checked;
   return {
-    mode: state.mode,
     blend_method: $("blendMethod").value,
-    blend_weights: weightsOf("blend"),
-    timbre_weights: weightsOf("timbre"),
-    style_weights: weightsOf("style"),
+    blend_weights: slotWeights(),
     text: $("text").value.trim() || "こんにちは。",
     style_caption: $("styleCaption").value.trim(),
-    act_amount: +$("actAmount").value,
     lead_tag: $("leadTag").value.trim(),
     wrap_tag: $("wrapTag").value,
     cfg_speaker: +$("cfgSpeaker").value,
@@ -757,13 +700,10 @@ function buildRecipe(){
     num_steps: fast ? 8 : 40,
     t_schedule: fast ? "sway" : "linear",
     seed: $("seedLock").checked ? (+$("seed").value|0) : null,
-    split_strength: +$("splitStrength").value / 100,
   };
 }
 function recipeReady(){
-  const r = buildRecipe();
-  if(r.mode==="blend") return Object.keys(r.blend_weights).length > 0;
-  return Object.keys(r.timbre_weights).length > 0 || Object.keys(r.style_weights).length > 0;
+  return Object.keys(slotWeights()).length > 0;
 }
 
 // ---------------- generation ----------------
@@ -812,11 +752,11 @@ function playUrl(url){
 
 // ---------------- history ----------------
 function summarize(recipe){
-  const names = (w, kind)=> state.slots[kind].filter(s=>w[s.id]).map(s=>`${s.name}${Math.round(w[s.id]*100)}`).join("+");
-  let core = recipe.mode==="blend"
-    ? names(recipe.blend_weights,"blend")
-    : `質[${names(recipe.timbre_weights,"timbre")}]×調[${names(recipe.style_weights,"style")}]`;
-  if(recipe.act_amount > 0 && (recipe.style_caption || recipe.lead_tag || recipe.wrap_tag)) core += ` 🎭${recipe.act_amount}`;
+  const w = recipe.blend_weights;
+  let core = state.slots.filter(s=>w[s.id]).map(s=>`${s.name}${Math.round(w[s.id]*100)}`).join("+");
+  const hit = matchGoal([recipe.style_caption, recipe.lead_tag, recipe.wrap_tag]);
+  if(hit && hit.goal.levels) core += ` 🎭${hit.goal.name}・${LEVEL_NAMES[hit.level]}`;
+  else if(recipe.style_caption || recipe.lead_tag || recipe.wrap_tag) core += " 🎭";
   return core || "morph";
 }
 function pushHistory(recipe, data){
@@ -841,22 +781,17 @@ function pushHistory(recipe, data){
   });
 }
 function restoreRecipe(r){
-  setMode(r.mode);
   $("blendMethod").value = r.blend_method;
-  const apply = (kind, weights)=>{
-    for(const s of state.slots[kind]) s.weight = Math.round((weights[s.id]||0)*100);
-  };
-  apply("blend", r.blend_weights); apply("timbre", r.timbre_weights); apply("style", r.style_weights);
+  for(const s of state.slots) s.weight = Math.round((r.blend_weights[s.id]||0)*100);
   $("styleCaption").value = r.style_caption ?? r.caption ?? "";   // captionはv4版の保存形式
-  $("actAmount").value = Math.round(r.act_amount ?? r.cfg_style ?? 5);
   $("leadTag").value = (r.lead_tag || "").replace(/^\[|\]$/g, "");
   $("wrapTag").value = r.wrap_tag || "";
   $("cfgSpeaker").value = r.cfg_speaker;
   $("durationScale").value = (1/(r.duration_scale||1)).toFixed(2);
   $("kvScale").value = r.speaker_kv_scale || 1;
-  if(r.split_strength!==undefined) $("splitStrength").value = Math.round(r.split_strength*100);
   if(r.seed!==null && r.seed!==undefined){ $("seedLock").checked = true; $("seed").value = r.seed; }
-  ["actAmount","durationScale","cfgSpeaker","kvScale","splitStrength"].forEach(id=>$(id).dispatchEvent(new Event("input")));
+  ["durationScale","cfgSpeaker","kvScale"].forEach(id=>$(id).dispatchEvent(new Event("input")));
+  syncGoal();
   renderSlots();
   toast("設定を復元しました", true);
 }
@@ -901,12 +836,11 @@ $("presetList").onchange = async (e)=>{
   const data = await (await fetch(`/api/presets/${e.target.value}`)).json();
   if(data.recipe){
     const r = data.recipe;
-    for(const [kind, weights] of [["blend",r.blend_weights],["timbre",r.timbre_weights],["style",r.style_weights]]){
-      state.slots[kind] = Object.keys(weights||{}).map(id=>({
-        id, name: (data.voiceNames||{})[id] || id.slice(0,6),
-        weight: Math.round(weights[id]*100)
-      }));
-    }
+    const weights = r.blend_weights || {};
+    state.slots = Object.keys(weights).map(id=>({
+      id, name: (data.voiceNames||{})[id] || id.slice(0,6),
+      weight: Math.round(weights[id]*100)
+    }));
     restoreRecipe(r);
     scheduleGen();
   }
@@ -1123,6 +1057,7 @@ setInterval(()=>loadVoices(false), 8000);
 loadPresets();
 loadLines();
 renderSlots();
+syncGoal();
 </script>
 </body>
 </html>

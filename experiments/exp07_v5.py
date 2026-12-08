@@ -1,9 +1,7 @@
 # -*- coding: utf-8 -*-
-"""v5移行の検証: (1)状態注入の恒等性 (2)ブレンドの中間性 (3)演技の指定方法の比較。
+"""v5移行の検証: (1)状態注入の恒等性 (2)ブレンドの中間性 (3)演技の指定の効果。
 
-(3)は「声質素材の声で、話し方素材のように読む」を次の2通りで作って比べる。
-  caption: 声質素材 + style_caption + タグ(v5の公式経路)
-  split  : engine の分離モード(ピッチシフト+平均統計移植)
+(3)は「声質素材 + style_caption + タグ」で、声が話し方素材の人へ寄らないかを見る。
 
 素材は config.json の voiceDirs にあるボイス名で指定する:
   PALLETTE_CASES="声質|話し方|style_caption|開きタグ|閉じタグ;;..."
@@ -91,7 +89,7 @@ def main():
         v = run(f"blend_{int(r * 100)}", blend_weights={a: 1 - r, b: r})
         print("  index", index(v, va, vb))
 
-    # (3) 演技の指定方法
+    # (3) 演技の指定
     for i, (timbre, style, caption, open_tag, close_tag) in enumerate(cases):
         t, s = by_name[timbre], by_name[style]
         print(f"--- case{i}: 声質={timbre} 話し方={style}")
@@ -100,9 +98,7 @@ def main():
         vs = run(f"case{i}_style_voice", blend_weights={s: 1})
         vc = run(f"case{i}_caption", blend_weights={t: 1}, style_caption=caption,
                  text=f"{open_tag}{TEXT}{close_tag}")
-        vh = run(f"case{i}_split", mode="split", timbre_weights={t: 1}, style_weights={s: 1})
-        print("  声の寄り(0=声質素材, 1=話し方素材の人): caption",
-              index(vc, vt, vs), "split", index(vh, vt, vs))
+        print("  声の寄り(0=声質素材, 1=話し方素材の人):", index(vc, vt, vs))
 
 
 if __name__ == "__main__":

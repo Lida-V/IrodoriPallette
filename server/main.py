@@ -264,9 +264,7 @@ def api_save_reference(body: SaveRefBody):
         dst = folder / f"{safe}.wav"
         shutil.copyfile(src, dst)
         names = {v.voice_id: v.name for v in scan_voices()}
-        used_ids = set()
-        for key in ("blend_weights", "timbre_weights", "style_weights"):
-            used_ids.update((body.recipe.get(key) or {}).keys())
+        used_ids = set(body.recipe.get("blend_weights") or {})
         (folder / "reference.json").write_text(
             json.dumps(
                 {
